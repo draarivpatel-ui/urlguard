@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyIp, parseIpv4, normalizeIp, validateUrl } from '../src/index.mjs';
+import { classifyIp, parseIpv4, normalizeIp, validateUrl, isPublicHostname } from '../src/index.mjs';
 
 const HTTP = { allowedSchemes: ['http:'] };
 
@@ -39,6 +39,18 @@ test('parseIpv4 shorthand forms', () => {
   assert.equal(parseIpv4('127.0.1'), '127.0.0.1');
   assert.equal(parseIpv4('10.1'), '10.0.0.1');
   assert.equal(parseIpv4('192.168.1'), '192.168.0.1');
+  assert.equal(parseIpv4('127.65535'), '127.0.255.255');
+  assert.equal(parseIpv4('127.16777215'), '127.255.255.255');
+});
+
+test('shorthand loopback spellings are not public hostnames', () => {
+  for (const host of ['127.65535', '127.16777215']) {
+    assert.equal(classifyIp(host), 'loopback', host);
+    assert.equal(isPublicHostname(host), false, host);
+  }
+  assert.equal(parseIpv4('127.1.65536'), null);
+  assert.equal(parseIpv4('127.16777216'), null);
+  assert.equal(parseIpv4('127.1.1.256'), null);
 });
 
 test('parseIpv4 rejects invalid forms', () => {

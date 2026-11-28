@@ -89,19 +89,21 @@ const guard = createGuard({
 });
 ```
 
+Bare single-label DNS hostnames such as `intranet`, `router` and `nas` are denied by default because resolver search suffixes can turn them into internal destinations. Set `allowSingleLabelHostnames: true` only for a trusted environment, or name the exact host in `hostPolicy.allow`. An exact single-label entry matches only that host, never its subdomains, and does not affect other allowlist entries. Wildcard entries do not lift the single-label block, and built-in denies such as `localhost` and metadata names always win. Allowlist entries are trimmed, lowercased and stripped of trailing IDNA dot separators before public-suffix policy is applied. Entries with interior whitespace, a bare `*` or an empty base are discarded as invalid. If a non-empty allowlist is configured but every entry is empty or invalid, the restriction stays closed and matches no host.
+
 ## Threat model
 
 **In scope**
 
 - Non-HTTP(S) schemes, scheme-relative URLs, embedded credentials, backslashes, control characters and null bytes.
-- IPv4 decimal, octal, hex and shorthand forms (`2130706433`, `0177.0.0.1`, `0x7f000001`, `127.1`).
+- IPv4 decimal, octal, hex and shorthand forms (`2130706433`, `0177.0.0.1`, `0x7f000001`, `127.1`, `127.65535`).
 - IPv4-mapped IPv6 (`::ffff:7f00:1`), IPv4-compatible IPv6 (`::7f00:1`), IPv4-translated SIIT (`::ffff:0:7f00:1`), 6to4 (`2002:7f00:1::`), Teredo (decoded with the `0xffffffff` XOR), NAT64 well-known (`64:ff9b::7f00:1`), NAT64 local-use (`64:ff9b:1::/48`), reserved `0000::/8` space and zone IDs.
 - Multiple trailing dots (`127.0.0.1..`), leading dots, unicode dot variants (`127。0。0。1`), fullwidth digits, percent-encoded zones and mixed-case hex.
 - Cloud metadata endpoints (`169.254.169.254`, `100.100.100.200`, `168.63.129.16`, `fd00:ec2::254`, `metadata.google.internal`), CGNAT (`100.64.0.0/10`), loopback, link-local, multicast, documentation and benchmark ranges.
 - IPv4 CIDR allow and deny lists match the IPv4 address embedded in mapped, compatible, SIIT, 6to4 and NAT64 forms.
 - DNS answers in blocked ranges, mixed public/private or dual-stack answers in any order, query failures and rebinding windows.
 - Redirect chains: scheme/host/port revalidation on every hop, credential stripping, query-aware loop detection, hop limits, cross-origin tracking and no body replay on any cross-origin hop.
-- Agent tool arguments: nested objects and arrays with depth and node caps, hostile getters or proxies never abort a scan, and URL-valued keys are validated even without a scheme separator.
+- Agent tool arguments: nested objects and arrays with depth and node caps, hostile getters or proxies never abort a scan, URL-valued keys are validated even without a scheme separator, and exhaustion of either cap fails closed with `SCAN_INCOMPLETE`.
 
 **Out of scope**
 
@@ -124,7 +126,7 @@ const guard = createGuard({
 npm test
 ```
 
-The core suite runs 206 tests with `node --test` and requires no runtime dependencies. It contains deterministic bypass vectors, seeded fuzz/property cases, adversarial redirect and DNS cases, CJS and ESM parity checks, and package hygiene checks. Both module formats are exercised in Node. The separate fast-check suite runs with `npm run test:fuzz` after `npm ci`.
+The core suite runs 221 tests with `node --test` and requires no runtime dependencies. It contains deterministic bypass vectors, seeded fuzz/property cases, adversarial redirect and DNS cases, CJS and ESM parity checks, and package hygiene checks. Both module formats are exercised in Node. The separate fast-check suite runs with `npm run test:fuzz` after `npm ci`.
 
 ## Contributing
 

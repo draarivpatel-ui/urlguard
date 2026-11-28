@@ -467,7 +467,7 @@ test('prototype pollution cannot lower scan limits', () => {
 
 test('isPublicHostname rejects IDNA-foldable and malformed host spellings', () => {
   for (const host of [
-    '127。0。0。1', '１２７.０.０.１', '127．0．0．1',
+    '127。0。0。1', '１２７.０.０.１', '127．0．0．1', 'example.com。',
     '.example.com', 'example..com', ':::', '[::1]', '127.0.0.1:443',
   ]) {
     assert.equal(isPublicHostname(host, HTTP), false, host);

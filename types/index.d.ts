@@ -12,7 +12,8 @@ export type UrlGuardErrorCode =
   | 'REDIRECT_LOOP'
   | 'INPUT_TOO_LARGE'
   | 'UNSUPPORTED_IDNA'
-  | 'RESOLUTION_FAILED';
+  | 'RESOLUTION_FAILED'
+  | 'SCAN_INCOMPLETE';
 
 /** Structured error with a stable code, human-readable reason and redacted input. */
 export declare class UrlGuardError extends Error {
@@ -41,6 +42,7 @@ export interface ValidateOptions {
   readonly allowUserinfo?: boolean;
   readonly allowedPorts?: readonly number[] | 'default-only' | 'any';
   readonly hostPolicy?: HostPolicy;
+  readonly allowSingleLabelHostnames?: boolean;
   readonly dns?: DnsResolver | false;
   readonly checkRebinding?: boolean;
   readonly rebindDelayMs?: number;
@@ -186,6 +188,7 @@ export declare const DEFAULT_OPTIONS: Readonly<{
   readonly allowedSchemes: readonly ['https:'];
   readonly allowUserinfo: false;
   readonly allowedPorts: 'default-only';
+  readonly allowSingleLabelHostnames: false;
   readonly idna: 'ascii-only';
   readonly maxInputLength: 8192;
   readonly checkRebinding: false;

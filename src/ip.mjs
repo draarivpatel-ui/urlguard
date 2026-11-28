@@ -8,7 +8,7 @@ const LEGACY_OCT = /^0[0-7]+$/;
 const BIN = /^0[bB][01]+$/;
 const HEX_GROUP = /^[0-9a-fA-F]{1,4}$/;
 
-/** Parse one IPv4 octet accepting decimal, 0x hex, 0o/leading-0 octal and 0b binary. */
+/** Parse one IPv4 component accepting decimal, 0x hex, 0o/leading-0 octal and 0b binary. */
 function parseOctet(token) {
   if (!token || token.length > 16) return null;
   let base = 10;
@@ -26,7 +26,7 @@ function parseOctet(token) {
     value = value * base + digit;
     if (value > 0xffffffff) return null;
   }
-  return value <= 255 ? value : null;
+  return value;
 }
 
 /**

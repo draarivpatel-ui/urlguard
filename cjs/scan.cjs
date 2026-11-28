@@ -37,11 +37,32 @@ function scanToolArguments(value, options) {
   const findings = [];
   const seen = new WeakSet();
   let nodes = 0;
+  let truncated = false;
+  let incompleteRecorded = false;
+
+  function markIncomplete(path, detail) {
+    truncated = true;
+    if (incompleteRecorded) return;
+    incompleteRecorded = true;
+    findings.push({
+      path,
+      value: '<not scanned>',
+      ok: false,
+      code: 'SCAN_INCOMPLETE',
+      detail,
+    });
+  }
 
   function visit(node, path, depth) {
     nodes += 1;
-    if (nodes > maxNodes) return;
-    if (depth > maxDepth) return;
+    if (nodes > maxNodes) {
+      markIncomplete(path, `scan stopped at the node budget of ${maxNodes}; coverage is incomplete`);
+      return;
+    }
+    if (depth > maxDepth) {
+      markIncomplete(path, `scan stopped at the depth limit of ${maxDepth}; coverage is incomplete`);
+      return;
+    }
     try {
       visitValue(node, path, depth);
     } catch {
@@ -84,11 +105,11 @@ function scanToolArguments(value, options) {
   visit(value, '$', 0);
   const rejected = findings.filter((finding) => !finding.ok);
   return {
-    ok: rejected.length === 0,
+    ok: rejected.length === 0 && !truncated,
     findings,
     rejected: rejected.length,
     scanned: findings.length,
-    truncated: nodes > maxNodes,
+    truncated,
   };
 }
 

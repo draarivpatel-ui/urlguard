@@ -7,6 +7,9 @@ import { classifyIp, normalizeIp, cidrContains } from './ip.mjs';
 
 const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/;
 const WHITESPACE_RE = /\s/;
+const IDNA_DOT_SEPARATOR_RE = /[.\u3002\uFF0E\uFF61]/;
+const IDNA_TRAILING_DOT_RE = /[.\u3002\uFF0E\uFF61]$/;
+const IDNA_DOT_ONLY_RE = /^[.\u3002\uFF0E\uFF61]+$/;
 const DEFAULT_MAX_INPUT_LENGTH = 8192;
 const DEFAULT_SCHEMES = ['https:'];
 const DEFAULT_PORTS = { 'http:': 80, 'https:': 443 };
@@ -56,12 +59,25 @@ function copyStrings(value) {
   return Array.isArray(value) ? value.filter((entry) => typeof entry === 'string') : [];
 }
 
+function normalizeHostPattern(entry) {
+  const info = hostPatternInfo(entry);
+  return info.valid ? info.normalized : '';
+}
+
+function copyNormalizedHostPatterns(value) {
+  return copyStrings(value)
+    .map((entry) => normalizeHostPattern(entry))
+    .filter((entry) => entry.length > 0);
+}
+
 function normalizeHostPolicy(policy) {
   const source = policy && typeof policy === 'object' ? policy : {};
+  const rawAllow = ownOption(source, 'allow');
   return {
-    allow: copyStrings(ownOption(source, 'allow')),
-    deny: copyStrings(ownOption(source, 'deny')),
+    allow: copyNormalizedHostPatterns(rawAllow),
+    deny: copyNormalizedHostPatterns(ownOption(source, 'deny')),
     allowPublicSuffix: ownOption(source, 'allowPublicSuffix') === true,
+    allowlistConfigured: ownOption(source, 'allowlistConfigured') === true || (Array.isArray(rawAllow) && rawAllow.length > 0),
   };
 }
 
@@ -78,6 +94,7 @@ function normalizeOptions(options) {
     allowUserinfo: ownOption(opts, 'allowUserinfo') === true,
     allowedPorts: Array.isArray(allowedPorts) ? allowedPorts.slice() : allowedPorts,
     hostPolicy: normalizeHostPolicy(ownOption(opts, 'hostPolicy')),
+    allowSingleLabelHostnames: ownOption(opts, 'allowSingleLabelHostnames') === true,
     maxInputLength: Number.isInteger(maxInputLength) && maxInputLength > 0
       ? maxInputLength : DEFAULT_MAX_INPUT_LENGTH,
     idna: ownOption(opts, 'idna') === 'allow-unicode' ? 'allow-unicode' : 'ascii-only',
@@ -112,25 +129,70 @@ function stripTrailingDots(host) {
   return result;
 }
 
-function hostPatternMatches(host, pattern) {
-  if (typeof pattern !== 'string' || !pattern) return false;
-  let normalized = stripTrailingDots(pattern.trim().toLowerCase());
-  if (!normalized) return false;
-  if (normalized.startsWith('*.')) normalized = normalized.slice(2);
-  else if (normalized.startsWith('.')) { /* apex plus subdomains */ }
-  const exact = normalized.startsWith('.') ? normalized.slice(1) : normalized;
-  if (host === exact) return true;
-  if (normalized.startsWith('.')) {
-    const base = normalized.slice(1);
-    return host === base || host.endsWith(`.${base}`);
+function stripTrailingPatternDots(host) {
+  let result = host;
+  while (IDNA_TRAILING_DOT_RE.test(result)) result = result.slice(0, -1);
+  return result;
+}
+
+function hostPatternInfo(pattern) {
+  const invalid = { valid: false, exact: false, base: '', singleLabel: false, knownPublicSuffix: false, normalized: '' };
+  if (typeof pattern !== 'string') return invalid;
+  const raw = pattern.trim().toLowerCase();
+  if (!raw || WHITESPACE_RE.test(raw) || raw === '*') return invalid;
+
+  let exact = true;
+  let prefix = '';
+  let base = raw;
+  if (base.startsWith('*.')) {
+    exact = false;
+    prefix = '*.';
+    base = base.slice(2);
+  } else if (base.startsWith('.')) {
+    exact = false;
+    prefix = '.';
+    base = base.slice(1);
   }
-  return host.endsWith(`.${exact}`);
+  if (base.length === 0 || IDNA_DOT_ONLY_RE.test(base)) return invalid;
+  base = stripTrailingPatternDots(base);
+  if (base.length === 0 || base === '*') return invalid;
+  return {
+    valid: true,
+    exact,
+    base,
+    singleLabel: !IDNA_DOT_SEPARATOR_RE.test(base),
+    knownPublicSuffix: PUBLIC_SUFFIXES.has(base),
+    normalized: `${prefix}${base}`,
+  };
+}
+
+function exactInternalSingleLabelPattern(info) {
+  return info.valid && info.exact && info.singleLabel && !info.knownPublicSuffix;
+}
+
+function hostPatternMatches(host, pattern) {
+  const info = hostPatternInfo(pattern);
+  if (!info.valid) return false;
+  return host === info.base || host.endsWith(`.${info.base}`);
+}
+
+function hostAllowPatternMatches(host, pattern) {
+  const info = hostPatternInfo(pattern);
+  if (!info.valid) return false;
+  if (exactInternalSingleLabelPattern(info)) return host === info.base;
+  return host === info.base || host.endsWith(`.${info.base}`);
+}
+
+function exactHostPatternMatches(host, pattern) {
+  const info = hostPatternInfo(pattern);
+  return info.valid && info.exact && host === info.base;
 }
 
 function isPublicSuffixPattern(pattern) {
-  if (typeof pattern !== 'string') return false;
-  const normalized = pattern.toLowerCase().replace(/^\*\./, '').replace(/^\./, '').replace(/\.$/, '');
-  return PUBLIC_SUFFIXES.has(normalized) || !normalized.includes('.');
+  const info = hostPatternInfo(pattern);
+  if (!info.valid) return false;
+  if (info.knownPublicSuffix) return true;
+  return info.singleLabel && !exactInternalSingleLabelPattern(info);
 }
 
 function checkHostPolicy(hostname, hostPolicy) {
@@ -144,19 +206,32 @@ function checkHostPolicy(hostname, hostPolicy) {
   for (const pattern of deny) {
     if (hostPatternMatches(host, pattern)) return fail('HOST_DENIED', `hostname denied by policy (${pattern})`, host);
   }
-  if (allow.length > 0) {
-    let allowed = false;
-    for (const pattern of allow) {
-      if (isPublicSuffixPattern(pattern)) {
-        if (hostPolicy.allowPublicSuffix !== true) {
-          return fail('HOST_NOT_ALLOWED', `public suffix cannot be allowlisted (${pattern})`, host);
-        }
+  if (allow.length > 0 || hostPolicy.allowlistConfigured === true) {
+    const evaluations = allow.map((pattern) => ({
+      pattern,
+      matches: hostAllowPatternMatches(host, pattern),
+      publicSuffix: isPublicSuffixPattern(pattern),
+    }));
+    if (hostPolicy.allowPublicSuffix !== true) {
+      const forbidden = evaluations
+        .filter((entry) => entry.publicSuffix)
+        .map((entry) => entry.pattern)
+        .sort();
+      if (forbidden.length > 0) {
+        return fail('HOST_NOT_ALLOWED', `public suffix cannot be allowlisted (${forbidden[0]})`, host);
       }
-      if (hostPatternMatches(host, pattern)) { allowed = true; break; }
     }
-    if (!allowed) return fail('HOST_NOT_ALLOWED', 'hostname is not on the allow list', host);
+    if (!evaluations.some((entry) => entry.matches)) {
+      return fail('HOST_NOT_ALLOWED', 'hostname is not on the allow list', host);
+    }
   }
   return null;
+}
+
+function singleLabelHostnameAllowed(host, opts) {
+  if (opts.allowSingleLabelHostnames === true) return true;
+  const allow = Array.isArray(opts.hostPolicy.allow) ? opts.hostPolicy.allow : [];
+  return allow.some((pattern) => exactHostPatternMatches(host, pattern));
 }
 
 /** Validate the string and return a URL object. Synchronous, no network I/O. */
@@ -226,6 +301,9 @@ export function validateUrl(input, options) {
   }
 
   const ipClass = classifyIp(hostname);
+  if (ipClass === 'invalid' && !hostname.includes('.') && !singleLabelHostnameAllowed(hostname, opts)) {
+    return fail('HOST_DENIED', 'single-label hostnames are not allowed', input);
+  }
   if (ipClass === 'private' || (ipClass !== 'public' && ipClass !== 'invalid')) {
     return fail('PRIVATE_IP', `host resolves to a non-public range (${ipClass})`, input);
   }
@@ -301,6 +379,7 @@ export function isPublicHostname(hostname, options) {
   // policy check on the raw string would approve a host that resolves elsewhere.
   if (!/^[a-z0-9._:-]+$/.test(host)) return false;
   const ipClass = classifyIp(host);
+  if (ipClass === 'invalid' && !host.includes('.') && !singleLabelHostnameAllowed(host, opts)) return false;
   if (host.includes(':')) {
     // A colon-bearing host must be a public IPv6 literal, never a DNS name.
     if (ipClass !== 'public') return false;
