@@ -2,6 +2,55 @@
 
 const MAX_INPUT_DISPLAY = 240;
 const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/g;
+const REGEX_WHITESPACE = /\s/;
+
+function asciiAlpha(code) {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+function schemeChar(code) {
+  return asciiAlpha(code) || (code >= 48 && code <= 57) || code === 43 || code === 45 || code === 46;
+}
+
+function firstCredentialMatch(text) {
+  let scheme = -1;
+  let colon = -1;
+  let slash = -1;
+  let userinfo = -1;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    const code = ch.charCodeAt(0);
+    let nextScheme = -1;
+    let nextColon = -1;
+    let nextSlash = -1;
+    let nextUserinfo = -1;
+    if (scheme !== -1) {
+      if (schemeChar(code)) nextScheme = scheme;
+      if (ch === ':') nextColon = scheme;
+    }
+    if (colon !== -1 && ch === '/') nextSlash = colon;
+    if (slash !== -1 && ch === '/') nextUserinfo = slash;
+    if (userinfo !== -1) {
+      if (ch === '@') return { start: userinfo, end: i };
+      if (ch !== '/' && !REGEX_WHITESPACE.test(ch)) nextUserinfo = userinfo;
+    }
+    if (asciiAlpha(code) && nextScheme === -1) nextScheme = i;
+    scheme = nextScheme;
+    colon = nextColon;
+    slash = nextSlash;
+    userinfo = nextUserinfo;
+  }
+  return null;
+}
+
+function redactCredentials(text) {
+  const match = firstCredentialMatch(text);
+  if (!match) return text;
+  let colon = match.start + 1;
+  while (colon < match.end && schemeChar(text.charCodeAt(colon))) colon += 1;
+  const schemeEnd = colon + 3;
+  return `${text.slice(0, schemeEnd)}[redacted]@${text.slice(match.end + 1)}`;
+}
 
 function safeString(value) {
   if (typeof value === 'string') return value;
@@ -16,7 +65,7 @@ function safeString(value) {
 /** Mask credentials and control characters so a result or error never leaks them. */
 export function redactInput(value) {
   let text = safeString(value).replace(CONTROL_RE, '?');
-  text = text.replace(/([a-z][a-z\d+.-]*:\/\/)([^/@\s]*@)/i, '$1[redacted]@');
+  text = redactCredentials(text);
   if (text.length > MAX_INPUT_DISPLAY) text = `${text.slice(0, MAX_INPUT_DISPLAY)}...[truncated]`;
   return text;
 }
