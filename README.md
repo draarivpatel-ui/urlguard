@@ -66,7 +66,7 @@ const opts = {
 };
 const result = await validateRedirectChain([
   'https://example.com/',
-  'https://api.example.com/',
+  'https://www.example.com/',
 ], opts);
 ```
 
