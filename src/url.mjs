@@ -67,10 +67,15 @@ function listOf(value) {
 }
 
 /**
- * Copy an address range list with every entry trimmed. An entry that cannot be
- * read is an error, because skipping it would silently weaken the policy.
+ * Copy an address range list with every entry trimmed. A value that is not a
+ * list and an entry that cannot be read are errors, because skipping them would
+ * silently weaken the policy.
  */
 export function copyCidrs(value, name) {
+  if (value !== undefined && value !== null && typeof value !== 'string'
+    && !Array.isArray(value) && !(value instanceof Set)) {
+    throw guardError('INVALID_OPTIONS', `${name} must be an array, a Set or a string`, value);
+  }
   return Array.from(listOf(value), (raw, index) => {
     const entry = typeof raw === 'string' ? raw.trim() : raw;
     if (parseCidr(entry) !== null) return entry;

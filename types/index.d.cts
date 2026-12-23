@@ -54,12 +54,12 @@ export interface ValidateOptions {
   readonly idna?: 'ascii-only' | 'allow-unicode';
   /**
    * CIDR blocks or single addresses. Also applied to DNS answers when `dns` is set.
-   * An entry that cannot be read throws a `UrlGuardError` with code `INVALID_OPTIONS`.
+   * An entry that cannot be read, or a value that is no list, throws a `UrlGuardError` with code `INVALID_OPTIONS`.
    */
   readonly denyCidrs?: StringList;
   /**
    * CIDR blocks or single addresses. Also applied to DNS answers when `dns` is set.
-   * An entry that cannot be read throws a `UrlGuardError` with code `INVALID_OPTIONS`.
+   * An entry that cannot be read, or a value that is no list, throws a `UrlGuardError` with code `INVALID_OPTIONS`.
    */
   readonly allowCidrs?: StringList;
   readonly maxRedirects?: number;

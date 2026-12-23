@@ -48,6 +48,18 @@ for (const [format, u] of [['esm', esm], ['cjs', cjs]]) {
     });
   }
 
+  test(`${format}: a value that is no list is an options error in every entry point`, async () => {
+    for (const bad of [42, 0, true, false, {}, { 0: '8.8.8.0/24', length: 1 }, new Map([['8.8.8.0/24', 1]]), () => ['8.8.8.0/24']]) {
+      for (const option of ['denyCidrs', 'allowCidrs']) {
+        for (const [name, call] of Object.entries(entryPoints)) {
+          await assert.rejects(call({ [option]: bad }), {
+            name: 'UrlGuardError', code: 'INVALID_OPTIONS', reason: `${option} must be an array, a Set or a string`,
+          }, name);
+        }
+      }
+    }
+  });
+
   test(`${format}: every kind of unreadable entry is named by position and text`, () => {
     const reason = (denyCidrs) => {
       try { u.createGuard({ denyCidrs }); } catch (error) { return `${error.code} ${error.reason}`; }

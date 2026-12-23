@@ -8,7 +8,7 @@ This release refuses some URLs that 0.1.0 accepted, so read the first list befor
 
 - `denyCidrs` and `allowCidrs` apply to DNS answers in `createSafeFetch`, `resolveSafe` and `validateRedirectChain`. Before, they applied only to addresses written in the URL.
 - An address without a prefix length in those lists means that one address. Before, it never matched. A single string or a `Set` works for `hostPolicy.allow`, `hostPolicy.deny`, `denyCidrs` and `allowCidrs`. Before, it was ignored.
-- Entries in `denyCidrs` and `allowCidrs` are trimmed, and an entry that cannot be read throws a `UrlGuardError` with the new code `INVALID_OPTIONS`, which names the entry. Before, the entry was ignored. `validateUrl`, `isPublicHostname` and `scanToolArguments` throw it too.
+- Entries in `denyCidrs` and `allowCidrs` are trimmed, and an entry that cannot be read throws a `UrlGuardError` with the new code `INVALID_OPTIONS`, which names the entry. So does a value that is no list at all. Before, both were ignored. `validateUrl`, `isPublicHostname` and `scanToolArguments` throw it too.
 - A denied host is matched in its other spellings: IPv4-mapped, bracketed and uncompressed addresses, and unicode names.
 - Single-label names such as `intranet` are refused unless `allowSingleLabelHostnames` is `true` or `hostPolicy.allow` names them.
 - An allow list whose entries are all empty or invalid matches no host.
