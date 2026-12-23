@@ -271,7 +271,9 @@ export function validateUrl(input, options) {
   }
 
   // Examine the raw authority before WHATWG normalization can hide encoded hosts.
-  const authorityMatch = /^[a-z][a-z\d+.-]*:\/\/([^/?#]*)/i.exec(input);
+  // http, https, ws, wss and ftp have an authority even without both slashes.
+  const authorityMatch = /^[a-z][a-z\d+.-]*:\/\/([^/?#]*)/i.exec(input)
+    || /^(?:https?|wss?|ftp):\/?([^/?#]*)/i.exec(input);
   const rawAuthority = authorityMatch ? authorityMatch[1] : '';
   if (authorityMatch && rawAuthority.length === 0) {
     return fail('INVALID_URL', 'empty hostname', input);
