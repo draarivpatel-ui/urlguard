@@ -2,8 +2,8 @@
 // All network I/O flows through an injected resolver.
 
 import { fail } from './errors.mjs';
-import { classifyIp } from './ip.mjs';
-import { ownOption } from './url.mjs';
+import { classifyIp, cidrContains, normalizeIp } from './ip.mjs';
+import { copyStrings, ownOption } from './url.mjs';
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -15,11 +15,15 @@ function normalizeDnsOptions(options, base) {
   const incomingDns = ownOption(incoming, 'dns');
   const incomingRebind = ownOption(incoming, 'checkRebinding');
   const incomingDelay = ownOption(incoming, 'rebindDelayMs');
+  const incomingDeny = ownOption(incoming, 'denyCidrs');
+  const incomingAllow = ownOption(incoming, 'allowCidrs');
   const dns = incomingDns !== undefined ? incomingDns : ownOption(opts, 'dns');
   return {
     dns,
     checkRebinding: incomingRebind !== undefined ? incomingRebind : ownOption(opts, 'checkRebinding') === true,
     rebindDelayMs: incomingDelay !== undefined ? incomingDelay : (ownOption(opts, 'rebindDelayMs') ?? 50),
+    denyCidrs: copyStrings(incomingDeny !== undefined ? incomingDeny : ownOption(opts, 'denyCidrs')),
+    allowCidrs: copyStrings(incomingAllow !== undefined ? incomingAllow : ownOption(opts, 'allowCidrs')),
   };
 }
 
@@ -34,14 +38,22 @@ function addressList(result) {
     .filter((address) => address !== null);
 }
 
-async function resolveOnce(resolver, hostname) {
-  const raw = await resolver(hostname);
+async function resolveOnce(opts, hostname) {
+  const raw = await opts.dns(hostname);
   const addresses = addressList(raw);
   if (addresses.length === 0) return { ok: false, code: 'RESOLUTION_FAILED', detail: 'resolver returned no addresses' };
   for (const address of addresses) {
     const ipClass = classifyIp(address);
     if (ipClass !== 'public') {
       return { ok: false, code: 'PRIVATE_IP', detail: `DNS result ${address} is in non-public range ${ipClass}` };
+    }
+    // classifyIp ignores spaces and a zone suffix, so match the same bare address.
+    const bare = normalizeIp(address.split('%')[0]);
+    if (opts.denyCidrs.some((cidr) => cidrContains(cidr, bare))) {
+      return { ok: false, code: 'HOST_DENIED', detail: `DNS result ${bare} is denied by CIDR` };
+    }
+    if (opts.allowCidrs.length > 0 && !opts.allowCidrs.some((cidr) => cidrContains(cidr, bare))) {
+      return { ok: false, code: 'HOST_NOT_ALLOWED', detail: `DNS result ${bare} is not in an allowed CIDR` };
     }
   }
   return { ok: true, addresses: addresses.slice().sort() };
@@ -58,7 +70,7 @@ export async function resolveSafe(hostname, options, baseOptions) {
   }
   let first;
   try {
-    first = await resolveOnce(opts.dns, hostname);
+    first = await resolveOnce(opts, hostname);
   } catch {
     return fail('RESOLUTION_FAILED', 'DNS resolution failed', hostname);
   }
@@ -69,7 +81,7 @@ export async function resolveSafe(hostname, options, baseOptions) {
   if (wait > 0) await delay(wait);
   let second;
   try {
-    second = await resolveOnce(opts.dns, hostname);
+    second = await resolveOnce(opts, hostname);
   } catch {
     return fail('RESOLUTION_FAILED', 'DNS resolution failed on second lookup', hostname);
   }

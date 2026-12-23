@@ -420,6 +420,7 @@ function createGuard(options) {
 
 exports.normalizeOptions = normalizeOptions;
 exports.ownOption = ownOption;
+exports.copyStrings = copyStrings;
 exports.validateUrl = validateUrl;
 exports.assertSafeUrl = assertSafeUrl;
 exports.isPublicHostname = isPublicHostname;

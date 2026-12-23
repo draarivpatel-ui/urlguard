@@ -55,7 +55,7 @@ export function ownOption(source, key) {
   return Object.hasOwn(source, key) ? source[key] : undefined;
 }
 
-function copyStrings(value) {
+export function copyStrings(value) {
   return Array.isArray(value) ? value.filter((entry) => typeof entry === 'string') : [];
 }
 
