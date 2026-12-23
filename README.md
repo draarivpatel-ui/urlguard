@@ -2,9 +2,9 @@
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/draarivpatel-ui/urlguard/badge)](https://scorecard.dev/viewer/?uri=github.com/draarivpatel-ui/urlguard)
 
-A zero-dependency, RFC-aware URL security guard for Node.js 18+ and edge runtimes. It answers one question correctly: **is this URL, and every hop of its redirect chain, safe for my server or agent to follow?**
+urlguard checks a URL before your server or agent fetches it, and refuses addresses that point into a private network, to a cloud metadata service or to a host you did not allow. `createSafeFetch` repeats the check on every redirect.
 
-Ships pure ESM, generated CommonJS and strict TypeScript definitions. No runtime dependencies, no install step beyond copying the package, no network I/O unless you inject a DNS resolver.
+It runs on Node.js 18 or newer and has no dependencies. ESM, CommonJS and TypeScript definitions are included. It makes no network request unless you pass a DNS resolver or use `createSafeFetch`.
 
 ## Install
 
@@ -52,9 +52,10 @@ const { validateUrl } = require('@aarivbuildz/urlguard');
 
 ### DNS resolution and rebinding
 
-DNS is opt-in. Pass a resolver function; the library never imports `node:dns` on its own.
+**Without `dns`, no name is looked up.** A public name that points to a private address, such as one an attacker registers for `127.0.0.1`, then passes. `validateUrl`, `assertSafeUrl`, `isPublicHostname` and `scanToolArguments` never look a name up, even when `dns` is set. Use `createSafeFetch`, `validateRedirectChain` or `resolveSafe` with a resolver for that.
 
 ```js
+import { validateRedirectChain } from '@aarivbuildz/urlguard';
 import { nodeResolve } from '@aarivbuildz/urlguard/runtime/node';
 
 const opts = {
@@ -71,9 +72,11 @@ const result = await validateRedirectChain([
 
 When `checkRebinding` is enabled, the resolver is called twice. Both answers must be identical and entirely public. The first public answer is pinned in the result as `pinnedIp`.
 
+`denyCidrs` and `allowCidrs` apply to every address in a DNS answer as well as to addresses written in the URL. If one address is denied, or is outside the allowed blocks, the whole answer is refused.
+
 ### Safe fetch behavior
 
-`createSafeFetch` strips `Authorization`, `Cookie`, `Proxy-Authorization` and `Referer` from every hop, including the first request, and deletes the `credentials` option. Only 301, 302, 303, 307 and 308 are treated as redirects; every other 3xx response is returned unchanged. Redirect bodies follow fetch semantics: 301, 302 and 303 switch a POST to GET without a body, 307 and 308 preserve method and body on the same origin, and no body is ever replayed to a different origin. Redirect loops are matched on origin, path and query.
+`createSafeFetch` strips `Authorization`, `Cookie`, `Proxy-Authorization` and `Referer` from every hop, including the first request, and deletes the `credentials` option. Every other header is still sent, also to another site that a redirect points to, so do not put a key in a header such as `X-Api-Key` unless every host you allow may see it. A `Request` keeps its method, headers, signal and body. The `redirect` option of the caller is not used. Only 301, 302, 303, 307 and 308 are treated as redirects; every other 3xx response is returned unchanged. Redirect bodies follow fetch semantics: 301, 302 and 303 switch a POST to GET without a body, 307 and 308 preserve method and body on the same origin, and no body is ever replayed to a different origin: there the request goes on as a GET without the body, which differs from plain `fetch`. Redirect loops are matched on method, origin, path and query.
 
 ### Custom policy
 
@@ -85,9 +88,11 @@ const guard = createGuard({
     allow: ['*.example.com'],
     deny: ['admin.example.com'],
   },
-  denyCidrs: ['203.0.113.0/24'],
+  denyCidrs: ['8.8.8.0/24', '1.1.1.1'],
 });
 ```
+
+Every list also accepts a `Set` or a single string. An address without a prefix length means that one address. A CIDR entry that cannot be read, such as `8.8.8.0/33`, matches nothing and gives no error, so check your entries with `parseCidr`. A denied host is matched in every spelling: a denied IPv4 address also covers its IPv4-mapped IPv6 form, and a unicode name covers its punycode form.
 
 Bare single-label DNS hostnames such as `intranet`, `router` and `nas` are denied by default because resolver search suffixes can turn them into internal destinations. Set `allowSingleLabelHostnames: true` only for a trusted environment, or name the exact host in `hostPolicy.allow`. An exact single-label entry matches only that host, never its subdomains, and does not affect other allowlist entries. Wildcard entries do not lift the single-label block, and built-in denies such as `localhost` and metadata names always win. Allowlist entries are trimmed, lowercased and stripped of trailing IDNA dot separators before public-suffix policy is applied. Entries with interior whitespace, a bare `*` or an empty base are discarded as invalid. If a non-empty allowlist is configured but every entry is empty or invalid, the restriction stays closed and matches no host.
 
@@ -97,13 +102,13 @@ Bare single-label DNS hostnames such as `intranet`, `router` and `nas` are denie
 
 - Non-HTTP(S) schemes, scheme-relative URLs, embedded credentials, backslashes, control characters and null bytes.
 - IPv4 decimal, octal, hex and shorthand forms (`2130706433`, `0177.0.0.1`, `0x7f000001`, `127.1`, `127.65535`).
-- IPv4-mapped IPv6 (`::ffff:7f00:1`), IPv4-compatible IPv6 (`::7f00:1`), IPv4-translated SIIT (`::ffff:0:7f00:1`), 6to4 (`2002:7f00:1::`), Teredo (decoded with the `0xffffffff` XOR), NAT64 well-known (`64:ff9b::7f00:1`), NAT64 local-use (`64:ff9b:1::/48`), reserved `0000::/8` space and zone IDs.
+- IPv4-mapped IPv6 (`::ffff:7f00:1`), IPv4-compatible IPv6 (`::7f00:1`), IPv4-translated SIIT (`::ffff:0:7f00:1`), 6to4 (`2002:7f00:1::`), Teredo (decoded with the `0xffffffff` XOR), NAT64 well-known (`64:ff9b::7f00:1`), NAT64 local-use (`64:ff9b:1::/48`), ISATAP interface identifiers that carry an IPv4 address, site-local (`fec0::/10`), reserved `0000::/8` space and zone IDs.
 - Multiple trailing dots (`127.0.0.1..`), leading dots, unicode dot variants (`127。0。0。1`), fullwidth digits, percent-encoded zones and mixed-case hex.
-- Cloud metadata endpoints (`169.254.169.254`, `100.100.100.200`, `168.63.129.16`, `fd00:ec2::254`, `metadata.google.internal`), CGNAT (`100.64.0.0/10`), loopback, link-local, multicast, documentation and benchmark ranges.
+- Cloud metadata endpoints (`169.254.169.254`, `100.100.100.200`, `168.63.129.16`, `fd00:ec2::254`, `metadata.google.internal`), CGNAT (`100.64.0.0/10`), loopback, link-local, multicast, documentation and benchmark ranges, and `192.0.0.0/24`.
 - IPv4 CIDR allow and deny lists match the IPv4 address embedded in mapped, compatible, SIIT, 6to4 and NAT64 forms.
 - DNS answers in blocked ranges, mixed public/private or dual-stack answers in any order, query failures and rebinding windows.
 - Redirect chains: scheme/host/port revalidation on every hop, credential stripping, query-aware loop detection, hop limits, cross-origin tracking and no body replay on any cross-origin hop.
-- Agent tool arguments: nested objects and arrays with depth and node caps, hostile getters or proxies never abort a scan, URL-valued keys are validated even without a scheme separator, and exhaustion of either cap fails closed with `SCAN_INCOMPLETE`.
+- Agent tool arguments: nested objects and arrays with depth and node caps, hostile getters or proxies never abort a scan, URL-valued keys are validated even without a scheme separator, leading spaces and tabs or newlines inside a scheme do not hide a URL, and exhaustion of either cap fails closed with `SCAN_INCOMPLETE`.
 
 **Out of scope**
 
@@ -126,7 +131,7 @@ Bare single-label DNS hostnames such as `intranet`, `router` and `nas` are denie
 npm test
 ```
 
-The core suite runs 221 tests with `node --test` and requires no runtime dependencies. It contains deterministic bypass vectors, seeded fuzz/property cases, adversarial redirect and DNS cases, CJS and ESM parity checks, and package hygiene checks. Both module formats are exercised in Node. The separate fast-check suite runs with `npm run test:fuzz` after `npm ci`.
+The core suite runs 271 tests with `node --test` and requires no runtime dependencies. It contains deterministic bypass vectors, seeded fuzz/property cases, adversarial redirect and DNS cases, CJS and ESM parity checks, and package hygiene checks. Both module formats are exercised in Node. The separate fast-check suite runs with `npm run test:fuzz` after `npm ci`.
 
 ## Contributing
 

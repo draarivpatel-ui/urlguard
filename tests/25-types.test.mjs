@@ -5,6 +5,13 @@ import { existsSync, readFileSync } from 'node:fs';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const pkg = JSON.parse(read('package.json'));
 
+test('VERSION, package.json, the lockfile and the changelog agree', async () => {
+  const { VERSION } = await import('../src/index.mjs');
+  assert.equal(VERSION, pkg.version);
+  assert.equal(JSON.parse(read('package-lock.json')).version, pkg.version);
+  assert.match(read('CHANGELOG.md'), new RegExp(`^## ${VERSION.replaceAll('.', '\\.')}\\b`, 'm'));
+});
+
 test('import and require each get types in their own module format', () => {
   for (const [subpath, entry] of Object.entries(pkg.exports)) {
     assert.match(entry.import.types, /\.d\.ts$/, subpath);

@@ -1,6 +1,6 @@
 {
   "name": "@aarivbuildz/urlguard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Zero-dependency RFC-aware SSRF, private-IP, DNS-rebinding and redirect-chain guard for Node.js and edge runtimes",
   "type": "module",
   "license": "MIT",
@@ -34,6 +34,7 @@
     "cjs/",
     "types/",
     "README.md",
+    "CHANGELOG.md",
     "SECURITY.md",
     "CONTRIBUTING.md",
     "GOOD_FIRST_ISSUES.md",

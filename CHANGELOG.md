@@ -1,0 +1,25 @@
+# Changelog
+
+## 0.2.0 (not released yet)
+
+This release refuses some URLs that 0.1.0 accepted, so read the first list before you update.
+
+### Security and stricter checks
+
+- `denyCidrs` and `allowCidrs` apply to DNS answers in `createSafeFetch`, `resolveSafe` and `validateRedirectChain`. Before, they applied only to addresses written in the URL.
+- An address without a prefix length in those lists means that one address. Before, it never matched. A single string or a `Set` works for `hostPolicy.allow`, `hostPolicy.deny`, `denyCidrs` and `allowCidrs`. Before, it was ignored.
+- A denied host is matched in its other spellings: IPv4-mapped, bracketed and uncompressed addresses, and unicode names.
+- Single-label names such as `intranet` are refused unless `allowSingleLabelHostnames` is `true` or `hostPolicy.allow` names them.
+- An allow list whose entries are all empty or invalid matches no host.
+- `scanToolArguments` returns `ok: false` with a `SCAN_INCOMPLETE` finding when it stops at the depth or node limit, and finds URLs with leading spaces, with tabs or newlines inside, or in a list under a URL-named key.
+- Shorthand IPv4 addresses such as `127.65535` are classified correctly, and `isPublicHostname` reads numeric names as the URL parser does.
+- `192.0.0.0/24`, `fec0::/10`, `home.arpa` and ISATAP addresses that carry a private IPv4 address are refused.
+- The ASCII-only rule also covers URLs written without both slashes, such as `https:example.com`.
+- The whole password is masked in results and errors.
+
+### Fixed
+
+- `createSafeFetch` keeps the method, headers, signal and body of a `Request`. Before, only its address was used and the request went out as an empty GET.
+- `createSafeFetch` follows a form post that redirects back to its own URL.
+- The TypeScript definitions compile without `skipLibCheck`, and work with `require` under `module: node16`.
+- URL credential masking takes linear time.
