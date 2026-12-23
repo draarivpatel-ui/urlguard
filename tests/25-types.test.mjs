@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const pkg = JSON.parse(read('package.json'));
+
+test('import and require each get types in their own module format', () => {
+  for (const [subpath, entry] of Object.entries(pkg.exports)) {
+    assert.match(entry.import.types, /\.d\.ts$/, subpath);
+    assert.match(entry.require.types, /\.d\.cts$/, subpath);
+    for (const file of [...Object.values(entry.import), ...Object.values(entry.require)]) {
+      assert.ok(existsSync(new URL(`../${file}`, import.meta.url)), file);
+    }
+    assert.ok(read(entry.require.types) === read(entry.import.types), `${subpath} types differ, run npm run build`);
+  }
+});
+
+test('ScanFinding is a union member type, because an interface cannot extend a union', () => {
+  const types = read('types/index.d.ts');
+  assert.ok(!/interface \w+ extends ValidationResult\b/.test(types));
+  assert.ok(/type ScanFinding = ValidationResult & \{/.test(types));
+});

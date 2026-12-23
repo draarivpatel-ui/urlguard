@@ -101,10 +101,10 @@ export interface SafeFetchOptions extends ValidateOptions {
   readonly fetch?: typeof globalThis.fetch;
 }
 
-export interface ScanFinding extends ValidationResult {
+export type ScanFinding = ValidationResult & {
   readonly path: string;
   readonly value: string;
-}
+};
 
 export interface ScanResult {
   readonly ok: boolean;

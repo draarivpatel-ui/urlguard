@@ -87,6 +87,16 @@ function outputFor(name) {
 const check = process.argv.includes('--check');
 const outdated = [];
 
+// TypeScript needs a .d.cts file to accept require() of an ES module package.
+// Both module formats export the same names, so the declarations are copied.
+const TYPES = ['index', 'runtime-node'];
+for (const name of TYPES) {
+  const target = join(root, 'types', `${name}.d.cts`);
+  const output = normalizeLf(readFileSync(join(root, 'types', `${name}.d.ts`), 'utf8'));
+  if (!check) writeFileSync(target, output);
+  else if (!existsSync(target) || readFileSync(target, 'utf8') !== output) outdated.push(`types/${name}.d.cts`);
+}
+
 for (const name of MODULES) {
   const target = join(cjsDir, `${name}.cjs`);
   const output = outputFor(name);
@@ -99,7 +109,7 @@ for (const name of MODULES) {
 
 if (check) {
   if (outdated.length > 0) {
-    console.error(`CommonJS artifacts are out of date: ${outdated.join(', ')}`);
+    console.error(`Generated files are out of date: ${outdated.join(', ')}`);
     process.exit(1);
   }
   console.log(`Verified ${MODULES.length} CommonJS modules in cjs/`);
