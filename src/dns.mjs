@@ -3,7 +3,7 @@
 
 import { fail } from './errors.mjs';
 import { classifyIp, cidrContains, normalizeIp } from './ip.mjs';
-import { copyStrings, ownOption } from './url.mjs';
+import { copyCidrs, ownOption } from './url.mjs';
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -22,8 +22,8 @@ function normalizeDnsOptions(options, base) {
     dns,
     checkRebinding: incomingRebind !== undefined ? incomingRebind : ownOption(opts, 'checkRebinding') === true,
     rebindDelayMs: incomingDelay !== undefined ? incomingDelay : (ownOption(opts, 'rebindDelayMs') ?? 50),
-    denyCidrs: copyStrings(incomingDeny !== undefined ? incomingDeny : ownOption(opts, 'denyCidrs')),
-    allowCidrs: copyStrings(incomingAllow !== undefined ? incomingAllow : ownOption(opts, 'allowCidrs')),
+    denyCidrs: copyCidrs(incomingDeny !== undefined ? incomingDeny : ownOption(opts, 'denyCidrs'), 'denyCidrs'),
+    allowCidrs: copyCidrs(incomingAllow !== undefined ? incomingAllow : ownOption(opts, 'allowCidrs'), 'allowCidrs'),
   };
 }
 

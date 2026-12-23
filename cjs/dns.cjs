@@ -3,7 +3,7 @@
 
 const { fail } = require('./errors.cjs');
 const { classifyIp, cidrContains, normalizeIp } = require('./ip.cjs');
-const { copyStrings, ownOption } = require('./url.cjs');
+const { copyCidrs, ownOption } = require('./url.cjs');
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -22,8 +22,8 @@ function normalizeDnsOptions(options, base) {
     dns,
     checkRebinding: incomingRebind !== undefined ? incomingRebind : ownOption(opts, 'checkRebinding') === true,
     rebindDelayMs: incomingDelay !== undefined ? incomingDelay : (ownOption(opts, 'rebindDelayMs') ?? 50),
-    denyCidrs: copyStrings(incomingDeny !== undefined ? incomingDeny : ownOption(opts, 'denyCidrs')),
-    allowCidrs: copyStrings(incomingAllow !== undefined ? incomingAllow : ownOption(opts, 'allowCidrs')),
+    denyCidrs: copyCidrs(incomingDeny !== undefined ? incomingDeny : ownOption(opts, 'denyCidrs'), 'denyCidrs'),
+    allowCidrs: copyCidrs(incomingAllow !== undefined ? incomingAllow : ownOption(opts, 'allowCidrs'), 'allowCidrs'),
   };
 }
 

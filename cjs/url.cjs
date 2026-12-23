@@ -3,7 +3,7 @@
 // normalizes many SSRF payloads (decimal IP, shorthand, backslashes) silently.
 
 const { guardError, fail, redactInput } = require('./errors.cjs');
-const { classifyIp, normalizeIp, cidrContains } = require('./ip.cjs');
+const { classifyIp, normalizeIp, cidrContains, parseCidr } = require('./ip.cjs');
 
 const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/;
 const WHITESPACE_RE = /\s/;
@@ -66,6 +66,19 @@ function listOf(value) {
   return Array.isArray(value) ? value : [];
 }
 
+/**
+ * Copy an address range list with every entry trimmed. An entry that cannot be
+ * read is an error, because skipping it would silently weaken the policy.
+ */
+function copyCidrs(value, name) {
+  return Array.from(listOf(value), (raw, index) => {
+    const entry = typeof raw === 'string' ? raw.trim() : raw;
+    if (parseCidr(entry) !== null) return entry;
+    const shown = typeof raw === 'string' ? `"${redactInput(raw)}"` : redactInput(raw) || String(raw);
+    throw guardError('INVALID_OPTIONS', `${name}[${index}] is not an IP address or CIDR block: ${shown}`, raw);
+  });
+}
+
 function normalizeHostPattern(entry) {
   const info = hostPatternInfo(entry);
   return info.valid ? info.normalized : '';
@@ -105,8 +118,8 @@ function normalizeOptions(options) {
     maxInputLength: Number.isInteger(maxInputLength) && maxInputLength > 0
       ? maxInputLength : DEFAULT_MAX_INPUT_LENGTH,
     idna: ownOption(opts, 'idna') === 'allow-unicode' ? 'allow-unicode' : 'ascii-only',
-    allowCidrs: copyStrings(ownOption(opts, 'allowCidrs')),
-    denyCidrs: copyStrings(ownOption(opts, 'denyCidrs')),
+    allowCidrs: copyCidrs(ownOption(opts, 'allowCidrs'), 'allowCidrs'),
+    denyCidrs: copyCidrs(ownOption(opts, 'denyCidrs'), 'denyCidrs'),
     dns: ownOption(opts, 'dns'),
     checkRebinding: ownOption(opts, 'checkRebinding') === true,
     rebindDelayMs: Number.isFinite(rebindDelayMs) && rebindDelayMs >= 0
@@ -395,8 +408,8 @@ function assertSafeUrl(input, options) {
 
 /** Check a hostname against host policy only. Returns true when allowed. */
 function isPublicHostname(hostname, options) {
-  if (typeof hostname !== 'string' || !hostname) return false;
   const opts = normalizeOptions(options);
+  if (typeof hostname !== 'string' || !hostname) return false;
   let host = stripTrailingDots(hostname.toLowerCase().replace(/^\[|\]$/g, ''));
   if (!host || host.startsWith('.') || host.includes('..')) return false;
   // Only plain ASCII host characters count. Unicode dot and digit lookalikes
@@ -453,7 +466,7 @@ function createGuard(options) {
 
 exports.normalizeOptions = normalizeOptions;
 exports.ownOption = ownOption;
-exports.copyStrings = copyStrings;
+exports.copyCidrs = copyCidrs;
 exports.validateUrl = validateUrl;
 exports.assertSafeUrl = assertSafeUrl;
 exports.isPublicHostname = isPublicHostname;

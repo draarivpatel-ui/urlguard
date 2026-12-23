@@ -1,6 +1,6 @@
 // Bounded recursive scanner for agent tool arguments. Never evaluates input.
 
-import { validateUrl, ownOption } from './url.mjs';
+import { validateUrl, normalizeOptions, ownOption } from './url.mjs';
 
 const DEFAULT_MAX_DEPTH = 12;
 const DEFAULT_MAX_NODES = 10_000;
@@ -45,7 +45,8 @@ export function scanToolArguments(value, options) {
     ? maxDepthOption : DEFAULT_MAX_DEPTH;
   const maxNodes = Number.isInteger(maxNodesOption) && maxNodesOption > 0
     ? maxNodesOption : DEFAULT_MAX_NODES;
-  const validationOptions = ownOption(opts, 'options') || opts;
+  // Read here, outside the walk, so an options error reaches the caller.
+  const validationOptions = normalizeOptions(ownOption(opts, 'options') || opts);
   const findings = [];
   const seen = new WeakSet();
   let nodes = 0;
