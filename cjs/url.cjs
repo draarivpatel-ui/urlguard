@@ -17,7 +17,7 @@ const DEFAULT_PORTS = { 'http:': 80, 'https:': 443 };
 const BLOCKED_HOSTNAMES = new Set([
   'localhost', 'metadata', 'metadata.google.internal', 'metadata.goog',
   'metadata.azure.com', 'instance-data', 'instance-data.ec2.internal',
-  'kubernetes.default.svc', 'kubernetes.default', 'api.internal',
+  'kubernetes.default.svc', 'kubernetes.default', 'api.internal', 'home.arpa',
 ]);
 const BLOCKED_HOST_SUFFIXES = [
   '.internal', '.localhost', '.local', '.localdomain', '.home.arpa',

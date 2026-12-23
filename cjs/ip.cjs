@@ -225,12 +225,20 @@ function formatIpv6(groups) {
   return `${left}::${right}`;
 }
 
+/** Extract the embedded IPv4 from an ISATAP interface identifier, if present. */
+function isatapIpv4(groups) {
+  if (!groups || groups.length !== 8 || groups[5] !== 0x5efe) return null;
+  if (groups[4] !== 0x0000 && groups[4] !== 0x0200) return null;
+  return fromUint32(((groups[6] << 16) | groups[7]) >>> 0);
+}
+
 const IPV4_RANGES = [
   // Specific ranges first so classification names are precise.
   { name: 'cloud-metadata', base: [169, 254, 169, 254], bits: 32 },
   { name: 'alibaba-metadata', base: [100, 100, 100, 200], bits: 32 },
   { name: 'azure-platform', base: [168, 63, 129, 16], bits: 32 },
   { name: 'broadcast', base: [255, 255, 255, 255], bits: 32 },
+  { name: 'ietf-protocol', base: [192, 0, 0, 0], bits: 24 },
   { name: 'documentation-1', base: [192, 0, 2, 0], bits: 24 },
   { name: 'documentation-2', base: [198, 51, 100, 0], bits: 24 },
   { name: 'documentation-3', base: [203, 0, 113, 0], bits: 24 },
@@ -253,6 +261,7 @@ const IPV6_RANGES = [
   // decoded before this list runs, so a hit here is an address no host routes.
   { name: 'reserved', base: [0, 0, 0, 0, 0, 0, 0, 0], bits: 8 },
   { name: 'link-local', base: [0xfe80, 0, 0, 0, 0, 0, 0, 0], bits: 10 },
+  { name: 'site-local', base: [0xfec0, 0, 0, 0, 0, 0, 0, 0], bits: 10 },
   { name: 'unique-local', base: [0xfc00, 0, 0, 0, 0, 0, 0, 0], bits: 7 },
   { name: 'multicast', base: [0xff00, 0, 0, 0, 0, 0, 0, 0], bits: 8 },
   { name: 'documentation', base: [0x2001, 0x0db8, 0, 0, 0, 0, 0, 0], bits: 32 },
@@ -312,7 +321,8 @@ function classifyIp(host) {
       }
       if (prefixMatch(groups, range.base, range.bits, 128)) return range.name;
     }
-    return 'public';
+    const isatap = isatapIpv4(groups);
+    return isatap !== null ? classifyIpv4Value(isatap) : 'public';
   }
   const ipv4 = parseIpv4(text);
   if (ipv4 === null) return 'invalid';
@@ -379,6 +389,8 @@ function embeddedIpv4(groups) {
   if (nat !== null) return nat;
   const siit = siitIpv4(groups);
   if (siit !== null) return siit;
+  const isatap = isatapIpv4(groups);
+  if (isatap !== null) return isatap;
   return ipv4CompatibleIpv4(groups);
 }
 
