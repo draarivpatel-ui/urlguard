@@ -56,7 +56,14 @@ function ownOption(source, key) {
 }
 
 function copyStrings(value) {
-  return Array.isArray(value) ? value.filter((entry) => typeof entry === 'string') : [];
+  return listOf(value).filter((entry) => typeof entry === 'string');
+}
+
+/** A single string or a Set is read as a list instead of being ignored. */
+function listOf(value) {
+  if (typeof value === 'string') return [value];
+  if (value instanceof Set) return [...value];
+  return Array.isArray(value) ? value : [];
 }
 
 function normalizeHostPattern(entry) {
@@ -77,7 +84,7 @@ function normalizeHostPolicy(policy) {
     allow: copyNormalizedHostPatterns(rawAllow),
     deny: copyNormalizedHostPatterns(ownOption(source, 'deny')),
     allowPublicSuffix: ownOption(source, 'allowPublicSuffix') === true,
-    allowlistConfigured: ownOption(source, 'allowlistConfigured') === true || (Array.isArray(rawAllow) && rawAllow.length > 0),
+    allowlistConfigured: ownOption(source, 'allowlistConfigured') === true || listOf(rawAllow).length > 0,
   };
 }
 

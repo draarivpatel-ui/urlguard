@@ -341,13 +341,16 @@ function normalizeIp(host) {
   return parseIpv4(text);
 }
 
-/** Parse a CIDR like 10.0.0.0/8 or fd00::/8 into { family, base, bits }. */
+/**
+ * Parse a CIDR like 10.0.0.0/8 or fd00::/8 into { family, base, bits }.
+ * An address without a prefix length means that single address.
+ */
 function parseCidr(cidr) {
   if (typeof cidr !== 'string') return null;
   const slash = cidr.lastIndexOf('/');
-  if (slash < 1) return null;
-  const address = cidr.slice(0, slash);
-  const bitsText = cidr.slice(slash + 1);
+  const address = slash < 0 ? cidr : cidr.slice(0, slash);
+  const fullLength = address.includes(':') ? '128' : '32';
+  const bitsText = slash < 0 ? fullLength : cidr.slice(slash + 1);
   if (!DEC.test(bitsText)) return null;
   const bits = Number(bitsText);
   if (address.includes(':')) {

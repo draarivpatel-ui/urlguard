@@ -31,9 +31,12 @@ export interface DnsResolver {
   (hostname: string): Promise<readonly (string | { address: string; family?: number })[]>;
 }
 
+/** A list of strings. A single string counts as a list with one entry. */
+export type StringList = readonly string[] | ReadonlySet<string> | string;
+
 export interface HostPolicy {
-  readonly allow?: readonly string[];
-  readonly deny?: readonly string[];
+  readonly allow?: StringList;
+  readonly deny?: StringList;
   readonly allowPublicSuffix?: boolean;
 }
 
@@ -48,8 +51,10 @@ export interface ValidateOptions {
   readonly rebindDelayMs?: number;
   readonly maxInputLength?: number;
   readonly idna?: 'ascii-only' | 'allow-unicode';
-  readonly denyCidrs?: readonly string[];
-  readonly allowCidrs?: readonly string[];
+  /** CIDR blocks or single addresses. Also applied to DNS answers when `dns` is set. */
+  readonly denyCidrs?: StringList;
+  /** CIDR blocks or single addresses. Also applied to DNS answers when `dns` is set. */
+  readonly allowCidrs?: StringList;
   readonly maxRedirects?: number;
 }
 
