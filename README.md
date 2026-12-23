@@ -74,6 +74,10 @@ When `checkRebinding` is enabled, the resolver is called twice. Both answers mus
 
 `denyCidrs` and `allowCidrs` apply to every address in a DNS answer as well as to addresses written in the URL. If one address is denied, or is outside the allowed blocks, the whole answer is refused.
 
+### Scanner results
+
+The `value` of a finding from `scanToolArguments` is the original string, with any password in it. Do not log it.
+
 ### Safe fetch behavior
 
 `createSafeFetch` strips `Authorization`, `Cookie`, `Proxy-Authorization` and `Referer` from every hop, including the first request, and deletes the `credentials` option. Every other header is still sent, also to another site that a redirect points to, so do not put a key in a header such as `X-Api-Key` unless every host you allow may see it. A `Request` keeps its method, headers, signal and body. The `redirect` option of the caller is not used. Only 301, 302, 303, 307 and 308 are treated as redirects; every other 3xx response is returned unchanged. Redirect bodies follow fetch semantics: 301, 302 and 303 switch a POST to GET without a body, 307 and 308 preserve method and body on the same origin, and no body is ever replayed to a different origin: there the request goes on as a GET without the body, which differs from plain `fetch`. Redirect loops are matched on method, origin, path and query.
@@ -92,7 +96,7 @@ const guard = createGuard({
 });
 ```
 
-Every list also accepts a `Set` or a single string. An address without a prefix length means that one address. A CIDR entry that cannot be read, such as `8.8.8.0/33`, matches nothing and gives no error, so check your entries with `parseCidr`. A denied host is matched in every spelling: a denied IPv4 address also covers its IPv4-mapped IPv6 form, and a unicode name covers its punycode form.
+`hostPolicy.allow`, `hostPolicy.deny`, `denyCidrs` and `allowCidrs` also accept a `Set` or a single string. An address without a prefix length means that one address. A CIDR entry that cannot be read, such as `8.8.8.0/33`, matches nothing and gives no error, so check your entries with `parseCidr`. A denied IPv4 address also covers its IPv4-mapped IPv6 form, but not the other way round, so write IPv4 addresses in their short form. A denied unicode name covers its punycode form.
 
 Bare single-label DNS hostnames such as `intranet`, `router` and `nas` are denied by default because resolver search suffixes can turn them into internal destinations. Set `allowSingleLabelHostnames: true` only for a trusted environment, or name the exact host in `hostPolicy.allow`. An exact single-label entry matches only that host, never its subdomains, and does not affect other allowlist entries. Wildcard entries do not lift the single-label block, and built-in denies such as `localhost` and metadata names always win. Allowlist entries are trimmed, lowercased and stripped of trailing IDNA dot separators before public-suffix policy is applied. Entries with interior whitespace, a bare `*` or an empty base are discarded as invalid. If a non-empty allowlist is configured but every entry is empty or invalid, the restriction stays closed and matches no host.
 

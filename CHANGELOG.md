@@ -15,7 +15,7 @@ This release refuses some URLs that 0.1.0 accepted, so read the first list befor
 - Shorthand IPv4 addresses such as `127.65535` are classified correctly, and `isPublicHostname` reads numeric names as the URL parser does.
 - `192.0.0.0/24`, `fec0::/10`, `home.arpa` and ISATAP addresses that carry a private IPv4 address are refused.
 - The ASCII-only rule also covers URLs written without both slashes, such as `https:example.com`.
-- The whole password is masked in results and errors.
+- The whole password is masked in errors and in the `input` field of results. The `value` field of a scanner finding is still the original string.
 
 ### Fixed
 
