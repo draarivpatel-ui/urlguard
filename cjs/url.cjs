@@ -142,6 +142,16 @@ function stripTrailingPatternDots(host) {
   return result;
 }
 
+/** A unicode pattern is compared in the punycode form that the URL parser returns. */
+function asciiHost(host) {
+  if (!/[^\x21-\x7e]/.test(host) || /[/?#@:\\]/.test(host)) return host;
+  try {
+    return new URL(`http://${host}`).hostname;
+  } catch {
+    return host;
+  }
+}
+
 function hostPatternInfo(pattern) {
   const invalid = { valid: false, exact: false, base: '', singleLabel: false, knownPublicSuffix: false, normalized: '' };
   if (typeof pattern !== 'string') return invalid;
@@ -161,7 +171,7 @@ function hostPatternInfo(pattern) {
     base = base.slice(1);
   }
   if (base.length === 0 || IDNA_DOT_ONLY_RE.test(base)) return invalid;
-  base = stripTrailingPatternDots(base);
+  base = asciiHost(stripTrailingPatternDots(base));
   if (base.length === 0 || base === '*') return invalid;
   return {
     valid: true,
@@ -181,6 +191,12 @@ function hostPatternMatches(host, pattern) {
   const info = hostPatternInfo(pattern);
   if (!info.valid) return false;
   return host === info.base || host.endsWith(`.${info.base}`);
+}
+
+/** A denied address also covers its IPv4-mapped, bracketed and uncompressed spellings. */
+function ipPatternMatches(host, pattern) {
+  const ip = normalizeIp(pattern);
+  return ip !== null && cidrContains(ip, host);
 }
 
 function hostAllowPatternMatches(host, pattern) {
@@ -211,7 +227,7 @@ function checkHostPolicy(hostname, hostPolicy) {
     if (host.endsWith(suffix)) return fail('HOST_DENIED', `hostname ends with blocked suffix ${suffix}`, host);
   }
   for (const pattern of deny) {
-    if (hostPatternMatches(host, pattern)) return fail('HOST_DENIED', `hostname denied by policy (${pattern})`, host);
+    if (hostPatternMatches(host, pattern) || ipPatternMatches(host, pattern)) return fail('HOST_DENIED', `hostname denied by policy (${pattern})`, host);
   }
   if (allow.length > 0 || hostPolicy.allowlistConfigured === true) {
     const evaluations = allow.map((pattern) => ({
