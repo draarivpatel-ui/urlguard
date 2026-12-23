@@ -10,15 +10,27 @@ const SCHEME_RE = /^[a-z][a-z\d+.-]*:/i;
 // "https:127.0.0.1" is a real network destination and must be scanned.
 const SPECIAL_SCHEME_RE = /^(https?|wss?|ftp|file):/i;
 
+// The URL parser drops leading spaces and control characters, and drops tabs
+// and newlines anywhere, so both are removed before looking for a scheme.
+const LEADING_IGNORED_RE = /^[\u0000-\u0020]+/;
+const IGNORED_ANYWHERE_RE = /[\t\n\r]/g;
+
 function looksLikeUrl(value) {
-  return typeof value === 'string'
-    && (/^[a-z][a-z\d+.-]*:\/\//i.test(value) || SPECIAL_SCHEME_RE.test(value));
+  if (typeof value !== 'string') return false;
+  const text = value.replace(LEADING_IGNORED_RE, '');
+  // Only well-known schemes are looked for after joining lines, so prose with
+  // a URL on its second line is not mistaken for one long unknown scheme.
+  return /^[a-z][a-z\d+.-]*:\/\//i.test(text)
+    || SPECIAL_SCHEME_RE.test(text.replace(IGNORED_ANYWHERE_RE, ''));
 }
 
 /** A string held under a URL-named key is a destination whatever its scheme. */
 function looksLikeUrlValue(value) {
-  return typeof value === 'string'
-    && (looksLikeUrl(value) || SCHEME_RE.test(value) || value.startsWith('//'));
+  if (typeof value !== 'string') return false;
+  // Here the whole string is the destination, so read it as the URL parser
+  // does, which also reads a backslash as a slash.
+  const text = value.replace(LEADING_IGNORED_RE, '').replace(IGNORED_ANYWHERE_RE, '');
+  return SCHEME_RE.test(text) || /^[\\/]{2}/.test(text);
 }
 
 /**
@@ -53,7 +65,7 @@ export function scanToolArguments(value, options) {
     });
   }
 
-  function visit(node, path, depth) {
+  function visit(node, path, depth, inUrlList = false) {
     nodes += 1;
     if (nodes > maxNodes) {
       markIncomplete(path, `scan stopped at the node budget of ${maxNodes}; coverage is incomplete`);
@@ -64,7 +76,7 @@ export function scanToolArguments(value, options) {
       return;
     }
     try {
-      visitValue(node, path, depth);
+      visitValue(node, path, depth, inUrlList);
     } catch {
       // Hostile getters, proxies and exotic objects must never abort the scan.
       findings.push({
@@ -77,9 +89,9 @@ export function scanToolArguments(value, options) {
     }
   }
 
-  function visitValue(node, path, depth) {
+  function visitValue(node, path, depth, inUrlList) {
     if (typeof node === 'string') {
-      if (!looksLikeUrl(node)) return;
+      if (!(inUrlList ? looksLikeUrlValue(node) : looksLikeUrl(node))) return;
       const result = validateUrl(node, validationOptions);
       findings.push({ path, value: node, ...result });
       return;
@@ -88,7 +100,7 @@ export function scanToolArguments(value, options) {
     if (seen.has(node)) return;
     seen.add(node);
     if (Array.isArray(node)) {
-      for (let i = 0; i < node.length && nodes <= maxNodes; i += 1) visit(node[i], `${path}[${i}]`, depth + 1);
+      for (let i = 0; i < node.length && nodes <= maxNodes; i += 1) visit(node[i], `${path}[${i}]`, depth + 1, inUrlList);
       return;
     }
     for (const [key, child] of Object.entries(node)) {
@@ -97,7 +109,7 @@ export function scanToolArguments(value, options) {
         const result = validateUrl(child, validationOptions);
         findings.push({ path: `${path}.${key}`, value: child, ...result });
       } else {
-        visit(child, `${path}.${key}`, depth + 1);
+        visit(child, `${path}.${key}`, depth + 1, Array.isArray(child) && URL_KEY_RE.test(key));
       }
     }
   }
