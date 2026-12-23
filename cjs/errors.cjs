@@ -3,6 +3,8 @@
 const MAX_INPUT_DISPLAY = 240;
 const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/g;
 const REGEX_WHITESPACE = /\s/;
+// These schemes carry credentials whatever the number or kind of slashes.
+const SPECIAL_CREDENTIAL_RE = /^((?:https?|wss?|ftp):[\\/]*)[^\\/\s]*@/i;
 
 function asciiAlpha(code) {
   return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
@@ -31,7 +33,14 @@ function firstCredentialMatch(text) {
     if (colon !== -1 && ch === '/') nextSlash = colon;
     if (slash !== -1 && ch === '/') nextUserinfo = slash;
     if (userinfo !== -1) {
-      if (ch === '@') return { start: userinfo, end: i };
+      if (ch === '@') {
+        // The last @ before a slash or a space ends the credentials.
+        let end = i;
+        for (let j = i + 1; j < text.length && text[j] !== '/' && !REGEX_WHITESPACE.test(text[j]); j += 1) {
+          if (text[j] === '@') end = j;
+        }
+        return { start: userinfo, end };
+      }
       if (ch !== '/' && !REGEX_WHITESPACE.test(ch)) nextUserinfo = userinfo;
     }
     if (asciiAlpha(code) && nextScheme === -1) nextScheme = i;
@@ -65,7 +74,7 @@ function safeString(value) {
 /** Mask credentials and control characters so a result or error never leaks them. */
 function redactInput(value) {
   let text = safeString(value).replace(CONTROL_RE, '?');
-  text = redactCredentials(text);
+  text = redactCredentials(text.replace(SPECIAL_CREDENTIAL_RE, '$1[redacted]@'));
   if (text.length > MAX_INPUT_DISPLAY) text = `${text.slice(0, MAX_INPUT_DISPLAY)}...[truncated]`;
   return text;
 }

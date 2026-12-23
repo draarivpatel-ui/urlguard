@@ -8,12 +8,12 @@ const require = createRequire(import.meta.url);
 const { redactInput: cjsRedactInput } = require('../cjs/errors.cjs');
 
 const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/g;
-const OLD_CREDENTIAL_RE = /([a-z][a-z\d+.-]*:\/\/)([^/@\s]*@)/i;
+const CREDENTIAL_RE = /([a-z][a-z\d+.-]*:\/\/)([^/\s]*@)/i;
 const MAX_INPUT_DISPLAY = 240;
 
 function referenceRedact(value) {
   let text = String(value).replace(CONTROL_RE, '?');
-  text = text.replace(OLD_CREDENTIAL_RE, '$1[redacted]@');
+  text = text.replace(CREDENTIAL_RE, '$1[redacted]@');
   if (text.length > MAX_INPUT_DISPLAY) text = `${text.slice(0, MAX_INPUT_DISPLAY)}...[truncated]`;
   return text;
 }
@@ -25,8 +25,8 @@ function assertParity(input) {
   return expected;
 }
 
-test('credential redaction keeps the original authority rules', () => {
-  assert.equal(assertParity('https://a@b@example.com/'), 'https://[redacted]@b@example.com/');
+test('credential redaction follows the authority rules', () => {
+  assert.equal(assertParity('https://a@b@example.com/'), 'https://[redacted]@example.com/');
   assert.equal(assertParity('https://user secret@example.com/'), 'https://user secret@example.com/');
   assert.equal(assertParity('https://user?secret@example.com/'), 'https://[redacted]@example.com/');
   assert.equal(assertParity('https://user#secret@example.com/'), 'https://[redacted]@example.com/');
@@ -50,7 +50,7 @@ function makeRng(seed) {
   };
 }
 
-test('generated short strings exactly match the old regex in both builds', () => {
+test('generated short strings exactly match the reference regex in both builds', () => {
   const rng = makeRng(0x5eed);
   const alphabet = [
     'a', 'z', 'A', 'Z', '0', '9', '+', '-', '.', ':', '/', '@', '?', '#', ' ',
