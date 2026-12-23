@@ -21,21 +21,15 @@ function walk(dir, files = []) {
 
 const trackedFiles = walk(root).filter((path) => !path.endsWith('.test.mjs') && !path.includes('/tests/'));
 
-const internal = [
-  ['/Users/', 'aarivpatel'].join(''),
-  ['/private/tmp', 'agent-work'].join('/'),
-  ['Contest', ' Submissions'].join(''),
-  ['Hark', 'Hackathons'].join('-'),
-];
+// Any home folder path, whoever it belongs to.
+const LOCAL_PATH_RE = /\/(?:Users|home)\/[a-z]/i;
 const EM_DASH = String.fromCharCode(0x2014);
 const EN_DASH = String.fromCharCode(0x2013);
 
 test('no internal personal paths in shipped files', () => {
   for (const file of trackedFiles) {
     const text = readFileSync(file, 'utf8');
-    for (const marker of internal) {
-      assert.ok(!text.includes(marker), `${file} contains internal path marker`);
-    }
+    assert.ok(!LOCAL_PATH_RE.test(text), `${file} contains a local path`);
   }
 });
 
