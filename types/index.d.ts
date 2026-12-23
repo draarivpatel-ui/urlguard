@@ -141,7 +141,7 @@ export declare function validateRedirectChain(
 export declare function createGuard(options?: ValidateOptions): Guard;
 export declare function createSafeFetch(
   options?: SafeFetchOptions
-): (input: string | { url: string }, init?: RequestInit) => Promise<Response>;
+): (input: string | Request | { url: string }, init?: RequestInit) => Promise<Response>;
 export declare function scanToolArguments(value: unknown, options?: ScanOptions): ScanResult;
 export declare function isPublicHostname(hostname: string, options?: ValidateOptions): boolean;
 

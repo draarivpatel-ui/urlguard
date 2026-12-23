@@ -29,6 +29,22 @@ function locationOf(response) {
 }
 
 /**
+ * Combine a Request with the init that overrides it, as fetch does. The body
+ * is buffered because a redirect with status 307 or 308 has to send it again.
+ */
+async function initialInit(input, init) {
+  const result = { ...(init || {}) };
+  if (!input || typeof input !== 'object') return result;
+  for (const key of ['method', 'headers', 'signal', 'integrity']) {
+    if (result[key] === undefined && input[key]) result[key] = input[key];
+  }
+  if (result.body === undefined && input.body && typeof input.arrayBuffer === 'function') {
+    result.body = await input.arrayBuffer();
+  }
+  return result;
+}
+
+/**
  * Build the request init for the next hop. Credentials are dropped by the
  * caller before the loop. Bodies follow fetch redirect semantics and are also
  * dropped on any cross-origin hop so a redirect cannot replay a secret body
@@ -132,7 +148,7 @@ function createSafeFetch(options) {
     const dns = await resolveSafe(validation.hostname, opts, opts);
     if (!dns.ok) throw guardError(dns.code, dns.detail, target);
 
-    let currentInit = { ...(init || {}) };
+    let currentInit = await initialInit(input, init);
     delete currentInit.credentials;
     const headers = new Headers(currentInit.headers || {});
     headers.delete('authorization');
