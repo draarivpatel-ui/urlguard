@@ -171,7 +171,9 @@ export function createSafeFetch(options) {
       if (!dnsResult.ok) {
         throw guardError(dnsResult.code, dnsResult.detail, current);
       }
-      const key = hopKey(locationResult);
+      // A form post that redirects back to its own URL as a GET is not a loop.
+      const method = typeof currentInit.method === 'string' ? currentInit.method.toUpperCase() : 'GET';
+      const key = `${method} ${hopKey(locationResult)}`;
       if (seen.has(key)) {
         throw guardError('REDIRECT_LOOP', 'redirect loop detected', current);
       }
