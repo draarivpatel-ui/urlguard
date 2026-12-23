@@ -110,6 +110,7 @@ export interface SafeFetchOptions extends ValidateOptions {
 
 export type ScanFinding = ValidationResult & {
   readonly path: string;
+  /** The string that was found, masked and shortened like `input`. Use `path` to read the original. */
   readonly value: string;
 };
 

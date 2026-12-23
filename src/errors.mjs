@@ -3,8 +3,17 @@
 const MAX_INPUT_DISPLAY = 240;
 const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/g;
 const REGEX_WHITESPACE = /\s/;
-// These schemes carry credentials whatever the number or kind of slashes.
-const SPECIAL_CREDENTIAL_RE = /^((?:https?|wss?|ftp):[\\/]*)[^\\/\s]*@/i;
+// Everything before the user name when the text is one address. As in the URL
+// parser, leading spaces and control characters are skipped, tabs and newlines
+// are skipped anywhere, and these schemes need no slashes. The group holds the
+// start of an address with any other scheme.
+const GAP = '[\\t\\n\\r]*';
+const SPECIAL_SCHEMES = ['https', 'http', 'wss', 'ws', 'ftp'].map((name) => [...name].join(GAP)).join('|');
+const ADDRESS_START_RE = new RegExp(
+  `^[\\u0000-\\u0020]*(?:(?:(?:${SPECIAL_SCHEMES})${GAP}:|[\\\\/]${GAP}[\\\\/])[\\\\/\\t\\n\\r]*`
+    + `|([a-z][a-z\\d+.\\-\\t\\n\\r]*:${GAP}/${GAP}/${GAP}))`,
+  'i',
+);
 
 function asciiAlpha(code) {
   return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
@@ -61,6 +70,23 @@ function redactCredentials(text) {
   return `${text.slice(0, schemeEnd)}[redacted]@${text.slice(match.end + 1)}`;
 }
 
+/** Mask the credentials of a text that starts with an address. */
+function redactAddress(text, raw) {
+  const start = ADDRESS_START_RE.exec(raw);
+  if (!start) return text;
+  const from = start[0].length;
+  // With any other scheme a backslash does not end the host.
+  let authority = (start[1] ? /^[^/]*/ : /^[^\\/]*/).exec(text.slice(from))[0];
+  let at = authority.lastIndexOf('@');
+  // A password may contain a space. Without a colon there is no password, and
+  // an @ after a space belongs to the prose that follows the address.
+  if (!authority.slice(0, Math.max(at, 0)).includes(':')) {
+    authority = authority.split(REGEX_WHITESPACE, 1)[0];
+    at = authority.lastIndexOf('@');
+  }
+  return at < 0 ? text : `${text.slice(0, from)}[redacted]${text.slice(from + at)}`;
+}
+
 function safeString(value) {
   if (typeof value === 'string') return value;
   if (value === null || value === undefined) return '';
@@ -73,8 +99,9 @@ function safeString(value) {
 
 /** Mask credentials and control characters so a result or error never leaks them. */
 export function redactInput(value) {
-  let text = safeString(value).replace(CONTROL_RE, '?');
-  text = redactCredentials(text.replace(SPECIAL_CREDENTIAL_RE, '$1[redacted]@'));
+  const raw = safeString(value);
+  // Each control character becomes one character, so positions stay the same.
+  let text = redactCredentials(redactAddress(raw.replace(CONTROL_RE, '?'), raw));
   if (text.length > MAX_INPUT_DISPLAY) text = `${text.slice(0, MAX_INPUT_DISPLAY)}...[truncated]`;
   return text;
 }

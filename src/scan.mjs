@@ -1,5 +1,6 @@
 // Bounded recursive scanner for agent tool arguments. Never evaluates input.
 
+import { redactInput } from './errors.mjs';
 import { validateUrl, normalizeOptions, ownOption } from './url.mjs';
 
 const DEFAULT_MAX_DEPTH = 12;
@@ -94,7 +95,7 @@ export function scanToolArguments(value, options) {
     if (typeof node === 'string') {
       if (!(inUrlList ? looksLikeUrlValue(node) : looksLikeUrl(node))) return;
       const result = validateUrl(node, validationOptions);
-      findings.push({ path, value: node, ...result });
+      findings.push({ path, value: redactInput(node), ...result });
       return;
     }
     if (node === null || typeof node !== 'object') return;
@@ -108,7 +109,7 @@ export function scanToolArguments(value, options) {
       if (nodes > maxNodes) break;
       if (typeof child === 'string' && URL_KEY_RE.test(key) && looksLikeUrlValue(child)) {
         const result = validateUrl(child, validationOptions);
-        findings.push({ path: `${path}.${key}`, value: child, ...result });
+        findings.push({ path: `${path}.${key}`, value: redactInput(child), ...result });
       } else {
         visit(child, `${path}.${key}`, depth + 1, Array.isArray(child) && URL_KEY_RE.test(key));
       }

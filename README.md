@@ -76,7 +76,7 @@ When `checkRebinding` is enabled, the resolver is called twice. Both answers mus
 
 ### Scanner results
 
-The `value` of a finding from `scanToolArguments` is the original string, with any password in it. Do not log it.
+The `value` of a finding from `scanToolArguments` is masked like `input`: the user name and password of the address are replaced by `[redacted]`, control characters by `?`, and a long string is cut after 240 characters. To get the original string, read your own arguments at the `path` of the finding. Only the first address in a string is masked. With `allowUserinfo: true`, the `url` and `normalized` fields of an accepted address still hold the password, so do not log those.
 
 ### Safe fetch behavior
 
@@ -135,7 +135,7 @@ Bare single-label DNS hostnames such as `intranet`, `router` and `nas` are denie
 npm test
 ```
 
-The core suite runs 283 tests with `node --test` and requires no runtime dependencies. It contains deterministic bypass vectors, seeded fuzz/property cases, adversarial redirect and DNS cases, CJS and ESM parity checks, and package hygiene checks. Both module formats are exercised in Node. The separate fast-check suite runs with `npm run test:fuzz` after `npm ci`.
+The core suite runs 291 tests with `node --test` and requires no runtime dependencies. It contains deterministic bypass vectors, seeded fuzz/property cases, adversarial redirect and DNS cases, CJS and ESM parity checks, and package hygiene checks. Both module formats are exercised in Node. The separate fast-check suite runs with `npm run test:fuzz` after `npm ci`.
 
 ## Contributing
 

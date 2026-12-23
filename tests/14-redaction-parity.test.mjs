@@ -62,7 +62,9 @@ test('generated short strings exactly match the reference regex in both builds',
     for (let j = 0; j < length; j += 1) {
       input += alphabet[Math.floor(rng() * alphabet.length)];
     }
-    assertParity(input);
+    // The reference describes an address inside a text. The leading mark keeps
+    // the string from being an address itself, which file 27 covers.
+    assertParity(`!${input}`);
   }
   for (const scheme of ['a', 'A', 'a+b-c.d', 'z9']) {
     for (const middle of ['', 'u', 'a@b', 'a?b', 'a#b', 'a b', 'a/b']) {
