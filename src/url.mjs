@@ -397,12 +397,20 @@ export function assertSafeUrl(input, options) {
 export function isPublicHostname(hostname, options) {
   if (typeof hostname !== 'string' || !hostname) return false;
   const opts = normalizeOptions(options);
-  const host = stripTrailingDots(hostname.toLowerCase().replace(/^\[|\]$/g, ''));
+  let host = stripTrailingDots(hostname.toLowerCase().replace(/^\[|\]$/g, ''));
   if (!host || host.startsWith('.') || host.includes('..')) return false;
   // Only plain ASCII host characters count. Unicode dot and digit lookalikes
   // are folded into a different host by an IDNA-aware parser downstream, so a
   // policy check on the raw string would approve a host that resolves elsewhere.
   if (!/^[a-z0-9._:-]+$/.test(host)) return false;
+  // Read shorthand, octal and hex addresses exactly as the URL parser will.
+  if (!host.includes(':')) {
+    try {
+      host = new URL(`http://${host}/`).hostname;
+    } catch {
+      return false;
+    }
+  }
   const ipClass = classifyIp(host);
   if (ipClass === 'invalid' && !host.includes('.') && !singleLabelHostnameAllowed(host, opts)) return false;
   if (host.includes(':')) {
