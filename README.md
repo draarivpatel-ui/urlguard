@@ -85,6 +85,8 @@ The `value` of a finding from `scanToolArguments` is masked like `input`: the us
 ### Custom policy
 
 ```js
+import { createGuard } from '@aarivbuildz/urlguard';
+
 const guard = createGuard({
   allowedSchemes: ['https:'],
   allowedPorts: [443, 8443],
@@ -96,7 +98,7 @@ const guard = createGuard({
 });
 ```
 
-`hostPolicy.allow`, `hostPolicy.deny`, `denyCidrs` and `allowCidrs` also accept a `Set` or a single string. An address without a prefix length means that one address. Entries in `denyCidrs` and `allowCidrs` are trimmed. An entry that cannot be read, such as `8.8.8.0/33` or an empty string, throws a `UrlGuardError` with code `INVALID_OPTIONS` that names the entry, for example `denyCidrs[1]` (counted from 0). So does a value that is no list at all, such as a number or a plain object. The error is thrown as soon as the options are read: by `createGuard` and `createSafeFetch` when you call them, by `validateUrl`, `isPublicHostname` and `scanToolArguments` instead of returning a result, and as a rejected promise by `resolveSafe` and `validateRedirectChain`. Treat this error as a refusal. Do not catch it and go on with the request, because then nothing was checked. An empty list is allowed. A denied IPv4 address also covers its IPv4-mapped IPv6 form, but not the other way round, so write IPv4 addresses in their short form. A denied unicode name covers its punycode form.
+`hostPolicy.allow`, `hostPolicy.deny`, `denyCidrs` and `allowCidrs` also accept a `Set` or a single string. An address without a prefix length means that one address. Entries in `denyCidrs` and `allowCidrs` are trimmed. Write IPv4 addresses with all four parts and no leading zeros: `172.16.0.0/12`, not `172.16/12`. An entry that cannot be read, such as `8.8.8.0/33` or an empty string, throws a `UrlGuardError` with code `INVALID_OPTIONS` that names the entry, for example `denyCidrs[1]` (counted from 0). So does a value that is no list at all, such as a number or a plain object. The error is thrown as soon as the options are read: by `createGuard` and `createSafeFetch` when you call them, by `validateUrl`, `isPublicHostname` and `scanToolArguments` instead of returning a result, and as a rejected promise by `resolveSafe` and `validateRedirectChain`. Treat this error as a refusal. Do not catch it and go on with the request, because then nothing was checked. An empty list is allowed. A denied IPv4 address also covers its IPv4-mapped IPv6 form, but not the other way round, so write IPv4 addresses in their short form. A denied unicode name covers its punycode form.
 
 Bare single-label DNS hostnames such as `intranet`, `router` and `nas` are denied by default because resolver search suffixes can turn them into internal destinations. Set `allowSingleLabelHostnames: true` only for a trusted environment, or name the exact host in `hostPolicy.allow`. An exact single-label entry matches only that host, never its subdomains, and does not affect other allowlist entries. Wildcard entries do not lift the single-label block, and built-in denies such as `localhost` and metadata names always win. Allowlist entries are trimmed, lowercased and stripped of trailing IDNA dot separators before public-suffix policy is applied. Entries with interior whitespace, a bare `*` or an empty base are discarded as invalid. If a non-empty allowlist is configured but every entry is empty or invalid, the restriction stays closed and matches no host.
 
@@ -135,7 +137,7 @@ Bare single-label DNS hostnames such as `intranet`, `router` and `nas` are denie
 npm test
 ```
 
-The core suite runs 293 tests with `node --test` and requires no runtime dependencies. It contains deterministic bypass vectors, seeded fuzz/property cases, adversarial redirect and DNS cases, CJS and ESM parity checks, and package hygiene checks. Both module formats are exercised in Node. The separate fast-check suite runs with `npm run test:fuzz` after `npm ci`.
+The core suite runs 294 tests with `node --test` and requires no runtime dependencies. It contains deterministic bypass vectors, seeded fuzz/property cases, adversarial redirect and DNS cases, CJS and ESM parity checks, and package hygiene checks. Both module formats are exercised in Node. The separate fast-check suite runs with `npm run test:fuzz` after `npm ci`.
 
 ## Contributing
 

@@ -66,6 +66,10 @@ function listOf(value) {
   return Array.isArray(value) ? value : [];
 }
 
+// Shorthand is read as another block (172.16/12 as 172.0.0.0/12), so IPv4
+// entries in lists need four decimal parts without leading zeros.
+const FULL_IPV4_RE = /^(?:(?:0|[1-9]\d{0,2})\.){3}(?:0|[1-9]\d{0,2})(?:\/|$)/;
+
 /**
  * Copy an address range list with every entry trimmed. A value that is not a
  * list and an entry that cannot be read are errors, because skipping them would
@@ -78,7 +82,7 @@ function copyCidrs(value, name) {
   }
   return Array.from(listOf(value), (raw, index) => {
     const entry = typeof raw === 'string' ? raw.trim() : raw;
-    if (parseCidr(entry) !== null) return entry;
+    if (parseCidr(entry) !== null && (entry.includes(':') || FULL_IPV4_RE.test(entry))) return entry;
     const shown = typeof raw === 'string' ? `"${redactInput(raw)}"` : redactInput(raw) || String(raw);
     throw guardError('INVALID_OPTIONS', `${name}[${index}] is not an IP address or CIDR block: ${shown}`, raw);
   });

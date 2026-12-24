@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (not released yet)
+## 0.2.0 - 2026-12-24
 
 This release refuses some URLs that 0.1.0 accepted, so read the first list before you update.
 
@@ -8,7 +8,7 @@ This release refuses some URLs that 0.1.0 accepted, so read the first list befor
 
 - `denyCidrs` and `allowCidrs` apply to DNS answers in `createSafeFetch`, `resolveSafe` and `validateRedirectChain`. Before, they applied only to addresses written in the URL.
 - An address without a prefix length in those lists means that one address. Before, it never matched. A single string or a `Set` works for `hostPolicy.allow`, `hostPolicy.deny`, `denyCidrs` and `allowCidrs`. Before, it was ignored.
-- Entries in `denyCidrs` and `allowCidrs` are trimmed, and an entry that cannot be read throws a `UrlGuardError` with the new code `INVALID_OPTIONS`, which names the entry. So does a value that is no list at all. Before, both were ignored. `validateUrl`, `isPublicHostname` and `scanToolArguments` throw it too, so do not catch it and go on with the request.
+- Entries in `denyCidrs` and `allowCidrs` are trimmed, and an entry that cannot be read throws a `UrlGuardError` with the new code `INVALID_OPTIONS`, which names the entry. IPv4 entries need all four parts, without leading zeros, so `172.16/12` is an error. So does a value that is no list at all. Before, both were ignored. `validateUrl`, `isPublicHostname` and `scanToolArguments` throw it too, so do not catch it and go on with the request.
 - A denied host is matched in its other spellings: IPv4-mapped, bracketed and uncompressed addresses, and unicode names.
 - Single-label names such as `intranet` are refused unless `allowSingleLabelHostnames` is `true` or `hostPolicy.allow` names them.
 - An allow list whose entries are all empty or invalid matches no host.
@@ -21,7 +21,8 @@ This release refuses some URLs that 0.1.0 accepted, so read the first list befor
 
 ### Fixed
 
-- `createSafeFetch` keeps the method, headers, signal and body of a `Request`. Before, only its address was used and the request went out as an empty GET.
+- `createSafeFetch` keeps the method, headers, signal and body of a `Request`. Before, only its address was used and the request went out as an empty GET. Its headers, such as an API key, now also go to another site that a redirect points to; only `Authorization`, `Cookie`, `Proxy-Authorization` and `Referer` are removed.
+- The exported helpers `parseCidr` and `cidrContains` accept an address without a prefix length, and `parseIpv4` reads a large last part, such as `127.65535`.
 - `createSafeFetch` follows a form post that redirects back to its own URL.
 - The TypeScript definitions compile without `skipLibCheck`, and work with `require` under `module: node16`.
 - URL credential masking takes linear time.

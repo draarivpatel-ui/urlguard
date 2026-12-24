@@ -97,3 +97,11 @@ for (const [format, u] of [['esm', esm], ['cjs', cjs]]) {
     assert.equal(calls, 0);
   });
 }
+
+test('short and zero-led IPv4 entries are refused in lists', () => {
+  for (const entry of ['8/8', '52.94/16', '172.16/12', '8.8.8', '010.0.0.0/8', '0x8.8.8.8']) {
+    for (const name of ['denyCidrs', 'allowCidrs']) {
+      assert.throws(() => esm.createGuard({ [name]: [entry] }), { code: 'INVALID_OPTIONS' }, entry);
+    }
+  }
+});
