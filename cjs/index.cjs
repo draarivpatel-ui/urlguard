@@ -46,7 +46,7 @@ const DEFAULT_OPTIONS = Object.freeze({
   maxRedirects: 5,
 });
 
-const VERSION = '0.2.0';
+const VERSION = '0.2.1';
 
 exports.DEFAULT_OPTIONS = DEFAULT_OPTIONS;
 exports.VERSION = VERSION;

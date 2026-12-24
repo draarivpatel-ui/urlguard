@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 - 2026-12-24
+
+### Security
+
+- A password-shaped authority after any scheme is masked in errors and scanner findings even when the authority slashes are missing or incomplete, covering forms such as `bob.smith:hunter2@h/`.
+- A `hostPolicy.allow` or `hostPolicy.deny` value that is not an array, a `Set` or a string throws `INVALID_OPTIONS`. Before, a generator or another unreadable container silently became an empty policy.
+
 ## 0.2.0 - 2026-12-24
 
 This release refuses some URLs that 0.1.0 accepted, so read the first list before you update.

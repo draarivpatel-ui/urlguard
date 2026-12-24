@@ -61,13 +61,39 @@ function firstCredentialMatch(text) {
   return null;
 }
 
+function firstSchemeCredentialMatch(text) {
+  let scheme = 0;
+  while (scheme < text.length && REGEX_WHITESPACE.test(text[scheme])) scheme += 1;
+  if (!asciiAlpha(text.charCodeAt(scheme))) return null;
+  let colon = scheme + 1;
+  while (colon < text.length && schemeChar(text.charCodeAt(colon))) colon += 1;
+  if (colon >= text.length || text[colon] !== ':') return null;
+  let authority = colon + 1;
+  let slashes = 0;
+  while (authority < text.length && slashes < 2 && (text[authority] === '/' || text[authority] === '\\')) {
+    authority += 1;
+    slashes += 1;
+  }
+  let end = authority;
+  let at = -1;
+  while (end < text.length && text[end] !== '/' && !REGEX_WHITESPACE.test(text[end])) {
+    if (text[end] === '@') at = end;
+    end += 1;
+  }
+  return at === -1 ? null : { start: authority, end: at };
+}
+
 function redactCredentials(text) {
   const match = firstCredentialMatch(text);
-  if (!match) return text;
-  let colon = match.start + 1;
-  while (colon < match.end && schemeChar(text.charCodeAt(colon))) colon += 1;
-  const schemeEnd = colon + 3;
-  return `${text.slice(0, schemeEnd)}[redacted]@${text.slice(match.end + 1)}`;
+  if (match) {
+    let colon = match.start + 1;
+    while (colon < match.end && schemeChar(text.charCodeAt(colon))) colon += 1;
+    const schemeEnd = colon + 3;
+    return `${text.slice(0, schemeEnd)}[redacted]@${text.slice(match.end + 1)}`;
+  }
+  const schemeMatch = firstSchemeCredentialMatch(text);
+  if (!schemeMatch) return text;
+  return `${text.slice(0, schemeMatch.start)}[redacted]${text.slice(schemeMatch.end)}`;
 }
 
 /** Mask the credentials of a text that starts with an address. */

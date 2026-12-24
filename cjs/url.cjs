@@ -93,7 +93,11 @@ function normalizeHostPattern(entry) {
   return info.valid ? info.normalized : '';
 }
 
-function copyNormalizedHostPatterns(value) {
+function copyNormalizedHostPatterns(value, name) {
+  if (value !== undefined && value !== null && typeof value !== 'string'
+    && !Array.isArray(value) && !(value instanceof Set)) {
+    throw guardError('INVALID_OPTIONS', `${name} must be an array, a Set or a string`, value);
+  }
   return copyStrings(value)
     .map((entry) => normalizeHostPattern(entry))
     .filter((entry) => entry.length > 0);
@@ -103,8 +107,8 @@ function normalizeHostPolicy(policy) {
   const source = policy && typeof policy === 'object' ? policy : {};
   const rawAllow = ownOption(source, 'allow');
   return {
-    allow: copyNormalizedHostPatterns(rawAllow),
-    deny: copyNormalizedHostPatterns(ownOption(source, 'deny')),
+    allow: copyNormalizedHostPatterns(rawAllow, 'hostPolicy.allow'),
+    deny: copyNormalizedHostPatterns(ownOption(source, 'deny'), 'hostPolicy.deny'),
     allowPublicSuffix: ownOption(source, 'allowPublicSuffix') === true,
     allowlistConfigured: ownOption(source, 'allowlistConfigured') === true || listOf(rawAllow).length > 0,
   };
