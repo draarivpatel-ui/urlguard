@@ -43,7 +43,7 @@ const { validateUrl } = require('@aarivbuildz/urlguard');
 | --- | --- |
 | `validateUrl(input, opts?)` | Synchronous validation. Returns a discriminated result. Throws `INVALID_OPTIONS` for an address range list that cannot be read. |
 | `assertSafeUrl(input, opts?)` | Throws `UrlGuardError` with a stable `.code`. |
-| `createGuard(opts?)` | Compile a reusable, frozen policy. |
+| `createGuard(opts?)` | Compile a reusable policy. The options are frozen; the returned object is not. |
 | `validateRedirectChain(urls, opts?)` | Validate every hop, with DNS pinning and loop detection. |
 | `createSafeFetch(opts?)` | Wrap `fetch` with validation, hop limits and credential stripping. |
 | `scanToolArguments(value, opts?)` | Bounded recursive scan of agent/MCP tool arguments. Throws `INVALID_OPTIONS` for an address range list that cannot be read. |
