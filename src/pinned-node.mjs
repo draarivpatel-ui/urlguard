@@ -572,6 +572,8 @@ function performRequest(transport, details) {
       fail(guardError('RESPONSE_INVALID', 'protocol upgrade responses are not supported', url));
     });
     req.on('response', (response) => {
+      // The body may be refused before anything reads it, a late connection error then has no other listener.
+      response.on('error', () => {});
       const rawRemote = connectedAddress || (response.socket && response.socket.remoteAddress) || '';
       const remoteAddress = normalizeIp(rawRemote);
       if (!remoteAddress || !addresses.includes(remoteAddress)) {

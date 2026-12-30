@@ -500,6 +500,23 @@ test('empty encoded answers are fine, truncated encoded and short bodies are err
   assert.equal(await head.text(), '');
 });
 
+test('an unknown encoding on an endless body is refused without a stray error', async (t) => {
+  const stray = [];
+  const onStray = (error) => stray.push(error);
+  process.on('uncaughtException', onStray);
+  t.after(() => process.off('uncaughtException', onStray));
+  const server = await startServer(t);
+  server.routes['/zstd'] = (req, res) => {
+    res.writeHead(200, { 'content-encoding': 'zstd' });
+    const timer = setInterval(() => res.write(Buffer.alloc(70_000, 1)), 5);
+    res.on('close', () => clearInterval(timer));
+  };
+  const fetcher = pinned(testOptions(loopbackResolver));
+  assert.equal(await errorCode(fetcher(`http://example.com:${server.port}/zstd`)), 'RESPONSE_INVALID');
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.deepEqual(stray, []);
+});
+
 test('a connection cut inside an encoded body fails at once, not at the deadline', async (t) => {
   const compressed = zlib.gzipSync(Buffer.from(Array.from({ length: 4000 }, (_, index) => (index * 7919) % 251)));
   const server = await startServer(t);
