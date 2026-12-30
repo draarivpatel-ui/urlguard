@@ -39,6 +39,7 @@ const DEFAULT_OPTIONS = Object.freeze({
   allowUserinfo: false,
   allowedPorts: 'default-only',
   allowSingleLabelHostnames: false,
+  allowLoopback: false,
   idna: 'ascii-only',
   maxInputLength: 8192,
   checkRebinding: false,

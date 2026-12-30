@@ -14,7 +14,13 @@ export type UrlGuardErrorCode =
   | 'UNSUPPORTED_IDNA'
   | 'RESOLUTION_FAILED'
   | 'SCAN_INCOMPLETE'
-  | 'INVALID_OPTIONS';
+  | 'INVALID_OPTIONS'
+  | 'REQUEST_INVALID'
+  | 'REQUEST_TIMEOUT'
+  | 'REQUEST_FAILED'
+  | 'RESPONSE_INVALID'
+  | 'RESPONSE_TOO_LARGE'
+  | 'TLS_FAILED';
 
 /** Structured error with a stable code, human-readable reason and redacted input. */
 export declare class UrlGuardError extends Error {
@@ -47,6 +53,11 @@ export interface ValidateOptions {
   readonly allowedPorts?: readonly number[] | 'default-only' | 'any';
   readonly hostPolicy?: HostPolicy;
   readonly allowSingleLabelHostnames?: boolean;
+  /**
+   * Explicitly permit IPv4 and IPv6 loopback addresses. Intended for tests and trusted local services.
+   * Other private, link-local, metadata and reserved ranges stay refused.
+   */
+  readonly allowLoopback?: boolean;
   readonly dns?: DnsResolver | false;
   readonly checkRebinding?: boolean;
   readonly rebindDelayMs?: number;
@@ -202,6 +213,7 @@ export declare const DEFAULT_OPTIONS: Readonly<{
   readonly allowUserinfo: false;
   readonly allowedPorts: 'default-only';
   readonly allowSingleLabelHostnames: false;
+  readonly allowLoopback: false;
   readonly idna: 'ascii-only';
   readonly maxInputLength: 8192;
   readonly checkRebinding: false;

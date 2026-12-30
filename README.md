@@ -2,9 +2,9 @@
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/draarivpatel-ui/urlguard/badge)](https://scorecard.dev/viewer/?uri=github.com/draarivpatel-ui/urlguard)
 
-urlguard checks a URL before your server or agent fetches it, and refuses addresses that point into a private network, to a cloud metadata service or to a host you did not allow. `createSafeFetch` repeats the check on every redirect.
+urlguard checks a URL before your server or agent fetches it, and refuses addresses that point into a private network, to a cloud metadata service or to a host you did not allow. `createSafeFetch` repeats the check on every redirect. On Node.js, `createPinnedFetch` can also make the connection itself so it cannot move to a different DNS answer after the check.
 
-It runs on Node.js 18 or newer and has no dependencies. ESM, CommonJS and TypeScript definitions are included. It makes no network request unless you pass a DNS resolver or use `createSafeFetch`.
+It runs on Node.js 18 or newer and has no dependencies. ESM, CommonJS and TypeScript definitions are included. It makes no network request unless you pass a DNS resolver or use `createSafeFetch` or `createPinnedFetch`.
 
 ## Install
 
@@ -46,6 +46,7 @@ const { validateUrl } = require('@aarivbuildz/urlguard');
 | `createGuard(opts?)` | Compile a reusable policy. The options are frozen; the returned object is not. |
 | `validateRedirectChain(urls, opts?)` | Validate every hop, with DNS pinning and loop detection. |
 | `createSafeFetch(opts?)` | Wrap `fetch` with validation, hop limits and credential stripping. |
+| `createPinnedFetch(opts?)` | Node.js transport that connects only to checked addresses. Import it from `@aarivbuildz/urlguard/runtime/node`. |
 | `scanToolArguments(value, opts?)` | Bounded recursive scan of agent/MCP tool arguments. Throws `INVALID_OPTIONS` for an address range list that cannot be read. |
 | `isPublicHostname(host, opts?)` | Hostname-only policy check. Throws `INVALID_OPTIONS` for an address range list that cannot be read. |
 | `classifyIp(host)` | Educational IP classification (private, public, loopback, and so on). |
@@ -81,6 +82,30 @@ The `value` of a finding from `scanToolArguments` is masked like `input`: the us
 ### Safe fetch behavior
 
 `createSafeFetch` strips `Authorization`, `Cookie`, `Proxy-Authorization` and `Referer` from every hop, including the first request, and deletes the `credentials` option. Every other header is still sent, also to another site that a redirect points to, so do not put a key in a header such as `X-Api-Key` unless every host you allow may see it. A `Request` keeps its method, headers, signal and body. The `redirect` option of the caller is not used. Only 301, 302, 303, 307 and 308 are treated as redirects; every other 3xx response is returned unchanged. Redirect bodies follow fetch semantics: 301, 302 and 303 switch a POST to GET without a body, 307 and 308 preserve method and body on the same origin, and no body is ever replayed to a different origin: there the request goes on as a GET without the body, which differs from plain `fetch`. Redirect loops are matched on method, origin, path and query.
+
+### Pinned fetch in Node.js
+
+`createPinnedFetch` is a small fetch-shaped transport for Node.js. It is optional and is exported only from `@aarivbuildz/urlguard/runtime/node`, so browser, worker and edge bundles still never load `node:http` or `node:https` through the root package.
+
+```js
+import { createPinnedFetch, nodeResolve } from '@aarivbuildz/urlguard/runtime/node';
+
+const pinnedFetch = createPinnedFetch({
+  allowedSchemes: ['https:'],
+  dns: nodeResolve,
+  timeoutMs: 10_000,
+  maxBodyBytes: 1024 * 1024,
+});
+
+const response = await pinnedFetch('https://example.com/api');
+console.log(response.status, response.pinnedIp);
+```
+
+For every hop the transport performs no unchecked lookup. Every answer must pass the normal policy, and only those checked answers are given to the connection picker. When `checkRebinding` is enabled the existing double resolution check still applies before pinning. The DNS name stays in the Host header, TLS server name and certificate check. `response.pinnedIp` is the remote address of the socket that answered. Redirects are validated again with the same rules as `createSafeFetch`.
+
+The transport does not use proxy environment variables and does not reuse pooled connections. `timeoutMs` is one total limit for DNS, connection, TLS, the request, the body and redirects. `maxBodyBytes` is counted after gzip, deflate and brotli are unpacked. Trusted roots can be passed as `ca` with Node.js certificate authority semantics, without turning certificate verification off. Unlike `createSafeFetch`, this transport is the sender, so caller credentials may go to the first origin. `Authorization`, `Cookie`, `Proxy-Authorization`, `Referer` and each header named in `sensitiveHeaders` are removed before a cross-origin redirect.
+
+Loopback addresses stay refused by default. `allowLoopback: true` exists for tests and trusted local services. It opens only loopback, not the other private ranges, and `denyCidrs` still wins.
 
 ### Custom policy
 
@@ -118,9 +143,9 @@ Bare single-label DNS hostnames such as `intranet`, `router` and `nas` are denie
 
 **Out of scope**
 
-- Time-of-check/time-of-use between validation and your socket. `createSafeFetch` re-validates and re-resolves before every hop, but the injected `fetch` still performs its own DNS lookup, so a resolver that changes its answer after the check can still reach a different address. For hard pinning, pass a `fetch` implementation that connects to the validated address, or use the `pinnedIp` returned by `resolveSafe` with `checkRebinding: true`.
-- TLS trust, certificate pinning and response-content scanning.
-- BGP hijack or malicious DNS returning public addresses that route internally.
+- Time-of-check/time-of-use between validation and your socket remains in `createSafeFetch`, because the injected `fetch` still performs its own DNS lookup. In Node.js, use `createPinnedFetch` when hard pinning is required.
+- Certificate pinning beyond normal trust roots, and response-content scanning. `createPinnedFetch` performs normal certificate verification but does not decide which certificate authorities you should trust.
+- BGP hijack or malicious DNS returning public addresses that route internally. Pinning an address cannot prove where the network routes that public address.
 - IDNA homoglyph policy beyond the default ASCII-only mode. Enable `idna: 'allow-unicode'` only for trusted inputs.
 
 ## Security design notes
@@ -137,7 +162,7 @@ Bare single-label DNS hostnames such as `intranet`, `router` and `nas` are denie
 npm test
 ```
 
-The core suite runs 299 tests with `node --test` and requires no runtime dependencies. It contains deterministic bypass vectors, seeded fuzz/property cases, adversarial redirect and DNS cases, CJS and ESM parity checks, and package hygiene checks. Both module formats are exercised in Node. The separate fast-check suite runs with `npm run test:fuzz` after `npm ci`.
+The core suite runs 332 tests with `node --test` and requires no runtime dependencies. It contains deterministic bypass vectors, seeded fuzz/property cases, adversarial redirect and DNS cases, CJS and ESM parity checks, and package hygiene checks. Both module formats are exercised in Node. The separate fast-check suite runs with `npm run test:fuzz` after `npm ci`.
 
 ## Contributing
 

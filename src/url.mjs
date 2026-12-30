@@ -128,6 +128,7 @@ function normalizeOptions(options) {
     allowedPorts: Array.isArray(allowedPorts) ? allowedPorts.slice() : allowedPorts,
     hostPolicy: normalizeHostPolicy(ownOption(opts, 'hostPolicy')),
     allowSingleLabelHostnames: ownOption(opts, 'allowSingleLabelHostnames') === true,
+    allowLoopback: ownOption(opts, 'allowLoopback') === true,
     maxInputLength: Number.isInteger(maxInputLength) && maxInputLength > 0
       ? maxInputLength : DEFAULT_MAX_INPUT_LENGTH,
     idna: ownOption(opts, 'idna') === 'allow-unicode' ? 'allow-unicode' : 'ascii-only',
@@ -355,10 +356,11 @@ export function validateUrl(input, options) {
   if (ipClass === 'invalid' && !hostname.includes('.') && !singleLabelHostnameAllowed(hostname, opts)) {
     return fail('HOST_DENIED', 'single-label hostnames are not allowed', input);
   }
-  if (ipClass === 'private' || (ipClass !== 'public' && ipClass !== 'invalid')) {
+  const loopbackAllowed = opts.allowLoopback === true && ipClass === 'loopback';
+  if ((ipClass === 'private' || (ipClass !== 'public' && ipClass !== 'invalid')) && !loopbackAllowed) {
     return fail('PRIVATE_IP', `host resolves to a non-public range (${ipClass})`, input);
   }
-  if (ipClass === 'public') {
+  if (ipClass === 'public' || loopbackAllowed) {
     for (const cidr of opts.denyCidrs) {
       if (cidrContains(cidr, hostname)) return fail('HOST_DENIED', `host denied by CIDR (${cidr})`, input);
     }
@@ -441,9 +443,9 @@ export function isPublicHostname(hostname, options) {
   if (ipClass === 'invalid' && !host.includes('.') && !singleLabelHostnameAllowed(host, opts)) return false;
   if (host.includes(':')) {
     // A colon-bearing host must be a public IPv6 literal, never a DNS name.
-    if (ipClass !== 'public') return false;
-  } else if (ipClass !== 'public' && ipClass !== 'invalid') {
-    // IP literals must be public; plain DNS names are verified at resolution time.
+    if (ipClass !== 'public' && !(opts.allowLoopback === true && ipClass === 'loopback')) return false;
+  } else if (ipClass !== 'public' && ipClass !== 'invalid' && !(opts.allowLoopback === true && ipClass === 'loopback')) {
+    // IP literals must be public unless loopback is explicitly allowed; plain DNS names are verified at resolution time.
     return false;
   }
   for (const cidr of opts.denyCidrs) if (cidrContains(cidr, host)) return false;

@@ -10,7 +10,7 @@ const srcDir = join(root, 'src');
 const cjsDir = join(root, 'cjs');
 mkdirSync(cjsDir, { recursive: true });
 
-const MODULES = ['errors', 'ip', 'url', 'dns', 'chain', 'scan', 'index', 'runtime-node'];
+const MODULES = ['errors', 'ip', 'url', 'dns', 'chain', 'scan', 'index', 'runtime-node', 'pinned-node'];
 
 function transform(source) {
   const exportAssignments = [];
