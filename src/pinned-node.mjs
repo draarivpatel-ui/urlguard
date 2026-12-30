@@ -526,6 +526,11 @@ function performRequest(transport, details) {
       return;
     }
 
+    // First of all, so that a request destroyed below still has a listener for its late error.
+    req.on('error', (error) => {
+      fail(transportError(error, url));
+    });
+
     let wait;
     try {
       wait = deadline.remaining(url);
@@ -563,9 +568,6 @@ function performRequest(transport, details) {
         socket.on('connect', capture);
         socket.on('secureConnect', capture);
       }
-    });
-    req.on('error', (error) => {
-      fail(transportError(error, url));
     });
     req.on('upgrade', (response, socket) => {
       if (socket && typeof socket.destroy === 'function') socket.destroy();

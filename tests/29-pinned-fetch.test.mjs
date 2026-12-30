@@ -571,6 +571,28 @@ test('the total deadline covers DNS and a slow body', async (t) => {
   assert.equal(await errorCode(fetcher(`http://example.com:${server.port}/slow`)), 'REQUEST_TIMEOUT');
 });
 
+test('a deadline that ends while the request is created leaves no stray error', async (t) => {
+  const stray = [];
+  const onStray = (error) => stray.push(error);
+  process.on('uncaughtException', onStray);
+  const realNow = performance.now;
+  t.after(() => {
+    performance.now = realNow;
+    process.off('uncaughtException', onStray);
+  });
+  const server = await startServer(t, { '/': [200, {}, 'ok'] });
+  // The next look at the clock after the resolver is the one right after the request exists.
+  const resolver = async () => {
+    await new Promise((resolve) => setImmediate(resolve));
+    performance.now = () => realNow.call(performance) + 1_000_000;
+    return ['127.0.0.1'];
+  };
+  assert.equal(await errorCode(pinned(testOptions(resolver))(`http://example.com:${server.port}/`)), 'REQUEST_TIMEOUT');
+  performance.now = realNow;
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.deepEqual(stray, []);
+});
+
 test('the total deadline is shared across redirect hops', async (t) => {
   const server = await startServer(t);
   server.routes['/timed-start'] = (req, res) => {
