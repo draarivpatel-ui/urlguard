@@ -24,6 +24,7 @@ function normalizeDnsOptions(options, base) {
     rebindDelayMs: incomingDelay !== undefined ? incomingDelay : (ownOption(opts, 'rebindDelayMs') ?? 50),
     denyCidrs: copyCidrs(incomingDeny !== undefined ? incomingDeny : ownOption(opts, 'denyCidrs'), 'denyCidrs'),
     allowCidrs: copyCidrs(incomingAllow !== undefined ? incomingAllow : ownOption(opts, 'allowCidrs'), 'allowCidrs'),
+    allowLoopback: ownOption(incoming, 'allowLoopback') !== undefined ? ownOption(incoming, 'allowLoopback') === true : ownOption(opts, 'allowLoopback') === true,
   };
 }
 
@@ -44,7 +45,7 @@ async function resolveOnce(opts, hostname) {
   if (addresses.length === 0) return { ok: false, code: 'RESOLUTION_FAILED', detail: 'resolver returned no addresses' };
   for (const address of addresses) {
     const ipClass = classifyIp(address);
-    if (ipClass !== 'public') {
+    if (ipClass !== 'public' && !(opts.allowLoopback === true && ipClass === 'loopback')) {
       return { ok: false, code: 'PRIVATE_IP', detail: `DNS result ${address} is in non-public range ${ipClass}` };
     }
     // classifyIp ignores spaces and a zone suffix, so match the same bare address.

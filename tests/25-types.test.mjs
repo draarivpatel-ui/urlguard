@@ -28,3 +28,20 @@ test('ScanFinding is a union member type, because an interface cannot extend a u
   assert.ok(!/interface \w+ extends ValidationResult\b/.test(types));
   assert.ok(/type ScanFinding = ValidationResult & \{/.test(types));
 });
+
+test('runtime node types expose the pinned fetch surface', () => {
+  const types = read('types/runtime-node.d.ts');
+  assert.ok(types.includes('export declare function createPinnedFetch('));
+  assert.ok(types.includes('interface PinnedFetchOptions {'));
+  assert.ok(types.includes('readonly timeoutMs?: number;'));
+  assert.ok(types.includes('readonly maxBodyBytes?: number;'));
+  assert.ok(types.includes('readonly pinnedIp: string;'));
+  assert.ok(types.includes('readonly redirects: readonly string[];'));
+});
+
+test('transport error codes are stable public types', () => {
+  const types = read('types/index.d.ts');
+  for (const code of ['REQUEST_INVALID', 'REQUEST_TIMEOUT', 'REQUEST_FAILED', 'RESPONSE_INVALID', 'RESPONSE_TOO_LARGE', 'TLS_FAILED']) {
+    assert.ok(types.includes(`'${code}'`), code);
+  }
+});

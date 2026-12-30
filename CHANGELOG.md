@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `createPinnedFetch` in `@aarivbuildz/urlguard/runtime/node`, a Node.js HTTP and HTTPS transport that connects only to addresses already accepted by the URL and DNS policy. It keeps the checked name in Host, TLS SNI and certificate verification, validates every redirect again, uses one total deadline, limits the decoded response size and never uses proxy environment variables or pooled connections.
+- `allowLoopback`, an explicit narrow allowance for tests and trusted local services. Loopback remains refused by default and other private ranges remain refused even when it is enabled.
+
 ## 0.2.1 - 2026-12-24
 
 ### Security
