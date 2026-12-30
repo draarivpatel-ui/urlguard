@@ -162,7 +162,7 @@ Bare single-label DNS hostnames such as `intranet`, `router` and `nas` are denie
 npm test
 ```
 
-The core suite runs 332 tests with `node --test` and requires no runtime dependencies. It contains deterministic bypass vectors, seeded fuzz/property cases, adversarial redirect and DNS cases, CJS and ESM parity checks, and package hygiene checks. Both module formats are exercised in Node. The separate fast-check suite runs with `npm run test:fuzz` after `npm ci`.
+The core suite runs 333 tests with `node --test` and requires no runtime dependencies. It contains deterministic bypass vectors, seeded fuzz/property cases, adversarial redirect and DNS cases, CJS and ESM parity checks, and package hygiene checks. Both module formats are exercised in Node. The separate fast-check suite runs with `npm run test:fuzz` after `npm ci`.
 
 ## Contributing
 

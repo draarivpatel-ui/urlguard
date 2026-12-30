@@ -500,6 +500,22 @@ test('empty encoded answers are fine, truncated encoded and short bodies are err
   assert.equal(await head.text(), '');
 });
 
+test('a connection cut inside an encoded body fails at once, not at the deadline', async (t) => {
+  const compressed = zlib.gzipSync(Buffer.from(Array.from({ length: 4000 }, (_, index) => (index * 7919) % 251)));
+  const server = await startServer(t);
+  for (const encoding of ['gzip', 'identity, gzip', 'gzip, gzip']) {
+    server.routes['/cut'] = (req, res) => {
+      const body = encoding === 'gzip, gzip' ? zlib.gzipSync(compressed) : compressed;
+      res.writeHead(200, { 'content-encoding': encoding, 'content-length': String(body.length) });
+      res.write(body.subarray(0, body.length >> 1), () => res.socket.destroy());
+    };
+    const started = Date.now();
+    const fetcher = pinned(testOptions(loopbackResolver, { timeoutMs: 8000 }));
+    assert.equal(await errorCode(fetcher(`http://example.com:${server.port}/cut`)), 'RESPONSE_INVALID', encoding);
+    assert.ok(Date.now() - started < 4000, `${encoding} took ${Date.now() - started}ms`);
+  }
+});
+
 test('interim 1xx answers are skipped', async (t) => {
   const server = await startServer(t);
   server.routes['/early'] = (req, res) => {

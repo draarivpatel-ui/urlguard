@@ -3,6 +3,7 @@
 
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import { pipeline } from 'node:stream';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 import { guardError, UrlGuardError } from './errors.mjs';
 import { normalizeIp } from './ip.mjs';
@@ -378,8 +379,10 @@ function decoderFactories(encoding, url) {
 
 async function readDecodedBody(response, maxBytes, url) {
   const factories = decoderFactories(response.headers['content-encoding'], url);
-  let stream = response;
-  for (const factory of factories) stream = stream.pipe(factory());
+  // pipeline passes an early end or an error on to the last stream, pipe would leave it waiting.
+  const stream = factories.length === 0
+    ? response
+    : pipeline([response, ...factories.map((factory) => factory())], () => {});
   let compressedBytes = 0;
   response.on('data', (chunk) => {
     compressedBytes += chunk.length;
