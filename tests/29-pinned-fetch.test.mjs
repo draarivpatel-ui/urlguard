@@ -571,6 +571,34 @@ test('the total deadline covers DNS and a slow body', async (t) => {
   assert.equal(await errorCode(fetcher(`http://example.com:${server.port}/slow`)), 'REQUEST_TIMEOUT');
 });
 
+test('a deadline that ends while the request is created leaves no stray error', async (t) => {
+  const stray = [];
+  const onStray = (error) => stray.push(error);
+  process.on('uncaughtException', onStray);
+  // An own property hides the clock. Node 18 does not allow a plain assignment.
+  const own = Object.getOwnPropertyDescriptor(performance, 'now');
+  const realNow = performance.now.bind(performance);
+  const restoreClock = () => {
+    if (own) Object.defineProperty(performance, 'now', own);
+    else delete performance.now;
+  };
+  t.after(() => {
+    restoreClock();
+    process.off('uncaughtException', onStray);
+  });
+  const server = await startServer(t, { '/': [200, {}, 'ok'] });
+  // The next look at the clock after the resolver is the one right after the request exists.
+  const resolver = async () => {
+    await new Promise((resolve) => setImmediate(resolve));
+    Object.defineProperty(performance, 'now', { value: () => realNow() + 1_000_000, configurable: true });
+    return ['127.0.0.1'];
+  };
+  assert.equal(await errorCode(pinned(testOptions(resolver))(`http://example.com:${server.port}/`)), 'REQUEST_TIMEOUT');
+  restoreClock();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.deepEqual(stray, []);
+});
+
 test('the total deadline is shared across redirect hops', async (t) => {
   const server = await startServer(t);
   server.routes['/timed-start'] = (req, res) => {
