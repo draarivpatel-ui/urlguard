@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- An expired total deadline is read before input preparation, DNS resolution or HTTP module loading starts. Before, that startup promise could reject later without a listener.
+- A timeout race with an already aborted signal now listens to the promise it wraps before returning.
+
 ## 0.3.0 - 2026-12-30
 
 ### Added
