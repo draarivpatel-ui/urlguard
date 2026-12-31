@@ -599,6 +599,40 @@ test('a deadline that ends while the request is created leaves no stray error', 
   assert.deepEqual(stray, []);
 });
 
+test('an expired input deadline leaves no promise rejection behind', async (t) => {
+  const stray = [];
+  const onStray = (error) => stray.push(error);
+  process.on('unhandledRejection', onStray);
+  const own = Object.getOwnPropertyDescriptor(performance, 'now');
+  const realNow = performance.now.bind(performance);
+  const restoreClock = () => {
+    if (own) Object.defineProperty(performance, 'now', own);
+    else delete performance.now;
+  };
+  t.after(() => {
+    restoreClock();
+    process.off('unhandledRejection', onStray);
+  });
+  let clockCalls = 0;
+  Object.defineProperty(performance, 'now', {
+    value: () => {
+      clockCalls += 1;
+      return clockCalls === 1 ? realNow() : realNow() + 1_000_000;
+    },
+    configurable: true,
+  });
+  const body = {
+    arrayBuffer: () => new Promise((resolve, reject) => {
+      setTimeout(() => reject(new Error('unreadable test body')), 20);
+    }),
+  };
+  const fetcher = pinned(testOptions(loopbackResolver, { timeoutMs: 1000 }));
+  assert.equal(await errorCode(fetcher('http://example.com/', { method: 'POST', body })), 'REQUEST_TIMEOUT');
+  restoreClock();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.deepEqual(stray, []);
+});
+
 test('the total deadline is shared across redirect hops', async (t) => {
   const server = await startServer(t);
   server.routes['/timed-start'] = (req, res) => {
