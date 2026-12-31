@@ -80,6 +80,10 @@ function raceTimeout(promise, ms, input, signal) {
       if (signal && abortListener) signal.removeEventListener('abort', abortListener);
       fn(value);
     };
+    promise.then(
+      (value) => finish(resolve, value),
+      (error) => finish(reject, error),
+    );
     if (signal) {
       if (signal.aborted) {
         finish(reject, abortError(input));
@@ -88,10 +92,6 @@ function raceTimeout(promise, ms, input, signal) {
       abortListener = () => finish(reject, abortError(input));
       signal.addEventListener('abort', abortListener, { once: true });
     }
-    promise.then(
-      (value) => finish(resolve, value),
-      (error) => finish(reject, error),
-    );
   });
 }
 
@@ -314,9 +314,10 @@ async function resolveChecked(validation, opts, deadline, signal) {
   if (validation.normalizedIp) return [validation.normalizedIp];
   let dnsResult;
   try {
+    const dnsMs = deadline.remaining(validation.normalized);
     dnsResult = await raceTimeout(
       resolveSafe(validation.hostname, opts, opts),
-      deadline.remaining(validation.normalized),
+      dnsMs,
       validation.normalized,
       signal,
     );
@@ -682,7 +683,8 @@ function createPinnedFetch(options) {
     if (!firstValidation.ok) throw guardError(firstValidation.code, firstValidation.detail, target);
     let state;
     try {
-      state = await raceTimeout(initialState(input, init, target), deadline.remaining(target), target);
+      const inputMs = deadline.remaining(target);
+      state = await raceTimeout(initialState(input, init, target), inputMs, target);
     } catch (error) {
       if (error instanceof UrlGuardError) throw error;
       throw guardError('REQUEST_INVALID', 'request input could not be read', target);
@@ -690,7 +692,8 @@ function createPinnedFetch(options) {
     let http;
     let https;
     try {
-      ({ http, https } = await raceTimeout(loadHttpModules(), deadline.remaining(target), target));
+      const modulesMs = deadline.remaining(target);
+      ({ http, https } = await raceTimeout(loadHttpModules(), modulesMs, target));
     } catch (error) {
       if (error instanceof UrlGuardError) throw error;
       throw guardError('REQUEST_FAILED', 'Node HTTP transport could not be loaded', target);
